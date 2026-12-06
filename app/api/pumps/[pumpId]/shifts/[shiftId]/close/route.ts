@@ -12,6 +12,7 @@ import {
 } from "@/lib/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { getTodayDatePK } from "@/lib/formatters";
+import { getCentralFuelRates, getRateForFuelType } from "@/lib/rates";
 
 export const dynamic = "force-dynamic";
 
@@ -48,42 +49,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: "یہ شفٹ پہلے ہی بند ہو چکی ہے" }, { status: 400 });
     }
 
-    // 2. Fetch fuel rates dynamically for pump
-    const [rateRows, dailyRateRows] = await Promise.all([
-      db.select().from(fuelRates).where(eq(fuelRates.pump_id, pumpId)),
-      db.select().from(dailyRates).where(eq(dailyRates.pump_id, pumpId)).orderBy(desc(dailyRates.id)).limit(1),
-    ]);
-
-    const latestDaily = dailyRateRows[0] || null;
-    let petrolRate = latestDaily?.petrol_rate || 0;
-    let dieselRate = latestDaily?.diesel_rate || 0;
-    let hioctaneRate = latestDaily?.hioctane_rate || 0;
-
-    for (const fr of rateRows) {
-      const prod = (fr.product || "").toLowerCase();
-      if ((prod.includes("petrol") || prod.includes("super")) && (!petrolRate || fr.current_rate > 0)) {
-        petrolRate = fr.current_rate;
-      } else if ((prod.includes("diesel") || prod.includes("hsd")) && (!dieselRate || fr.current_rate > 0)) {
-        dieselRate = fr.current_rate;
-      } else if ((prod.includes("hioctane") || prod.includes("hobc")) && (!hioctaneRate || fr.current_rate > 0)) {
-        hioctaneRate = fr.current_rate;
-      }
-    }
-
-    if (!petrolRate) petrolRate = 290.50;
-    if (!dieselRate) dieselRate = 285.00;
-    if (!hioctaneRate) hioctaneRate = 300.00;
-
-    const ratesMap: Record<string, number> = {
-      Petrol: petrolRate,
-      Diesel: dieselRate,
-      Super: petrolRate,
-      HOBC: hioctaneRate,
-      HiOctane: hioctaneRate,
-    };
-    rateRows.forEach((r) => {
-      if (r.current_rate > 0) ratesMap[r.product] = r.current_rate;
-    });
+    // 2. Fetch fuel rates dynamically from Central Rates (fuel_rates)
+    const centralRates = await getCentralFuelRates(pumpId);
 
     // 3. Fetch existing shift nozzle readings joined with nozzles and tanks
     const currentReadings = await db
@@ -110,7 +77,7 @@ export async function POST(
       const customRate = matchSub?.rate !== undefined && !isNaN(Number(matchSub.rate)) && Number(matchSub.rate) > 0
         ? Number(matchSub.rate)
         : null;
-      const appliedRate = customRate ?? (ratesMap[fuel] || ratesMap["Petrol"] || petrolRate);
+      const appliedRate = customRate ?? getRateForFuelType(fuel, centralRates);
       const amount = Math.round(saleLiters * appliedRate * 100) / 100;
 
       totalSaleLiters += saleLiters;

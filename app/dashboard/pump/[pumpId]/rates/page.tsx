@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { formatRs, getTodayDatePK, formatPKDate } from "@/lib/formatters";
 import { FuelRate, FuelRateHistory } from "@/lib/types";
+import { saveRateLocal } from "@/lib/store/rates";
 
 export default function PumpRatesPage() {
   const params = useParams();
@@ -51,9 +52,25 @@ export default function PumpRatesPage() {
       const res = await fetch(`/api/pumps/${pumpId}/rates`);
       const data = await res.json();
       if (data.success) {
-        setCurrentRates(data.current_rates || []);
+        const ratesList: FuelRate[] = data.current_rates || [];
+        setCurrentRates(ratesList);
         setHistory(data.history || []);
         if (data.pump_name) setPumpName(data.pump_name);
+
+        if (ratesList.length > 0) {
+          const p = ratesList.find((r) => r.product === "Petrol")?.current_rate;
+          const d = ratesList.find((r) => r.product === "Diesel")?.current_rate;
+          const s = ratesList.find((r) => r.product === "Super")?.current_rate;
+          const h = ratesList.find((r) => r.product === "HOBC")?.current_rate;
+          saveRateLocal({
+            petrol_rate: p ?? 0,
+            diesel_rate: d ?? 0,
+            super_rate: s ?? p ?? 0,
+            hioctane_rate: h ?? 0,
+            pump_id: Number(pumpId),
+            updated_at: new Date().toISOString(),
+          });
+        }
       }
     } catch (err) {
       console.error("Rates fetch error:", err);
@@ -163,6 +180,16 @@ export default function PumpRatesPage() {
 
       const data = await res.json();
       if (data.success) {
+        if (data.synced_rates) {
+          saveRateLocal({
+            petrol_rate: data.synced_rates.petrol_rate,
+            diesel_rate: data.synced_rates.diesel_rate,
+            super_rate: data.synced_rates.super_rate,
+            hioctane_rate: data.synced_rates.hioctane_rate,
+            pump_id: Number(pumpId),
+            updated_at: new Date().toISOString(),
+          });
+        }
         if (data.warning) {
           setWarningMsg(data.warning);
         } else {

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { shifts, shiftNozzleReadings, nozzles, tanks, fuelRates, dailyRates, employees, pumps, expenses } from "@/lib/schema";
 import { eq, and, desc, inArray } from "drizzle-orm";
 import { getTodayDatePK } from "@/lib/formatters";
+import { getCentralFuelRates, getRateForFuelType } from "@/lib/rates";
 
 export const dynamic = "force-dynamic";
 
@@ -53,30 +54,17 @@ export async function GET(
 
     const pumpName = pumpRows[0]?.pump_name || "Nexeta Petrol";
 
-    // Dynamic rates resolution
-    const latestDaily = dailyRateRows[0] || null;
-    let petrolRate = latestDaily?.petrol_rate || 0;
-    let dieselRate = latestDaily?.diesel_rate || 0;
-    let hioctaneRate = latestDaily?.hioctane_rate || 0;
-
-    for (const fr of liveFuelRates) {
-      const prod = (fr.product || "").toLowerCase();
-      if ((prod.includes("petrol") || prod.includes("super")) && (!petrolRate || fr.current_rate > 0)) {
-        petrolRate = fr.current_rate;
-      } else if ((prod.includes("diesel") || prod.includes("hsd")) && (!dieselRate || fr.current_rate > 0)) {
-        dieselRate = fr.current_rate;
-      } else if ((prod.includes("hioctane") || prod.includes("hobc")) && (!hioctaneRate || fr.current_rate > 0)) {
-        hioctaneRate = fr.current_rate;
-      }
-    }
-
-    if (!petrolRate) petrolRate = 290.50;
-    if (!dieselRate) dieselRate = 285.00;
-    if (!hioctaneRate) hioctaneRate = 300.00;
+    // Dynamic rates resolution from Central Rates (fuel_rates)
+    const centralRates = await getCentralFuelRates(pumpId);
+    const petrolRate = centralRates.petrol_rate;
+    const dieselRate = centralRates.diesel_rate;
+    const superRate = centralRates.super_rate;
+    const hioctaneRate = centralRates.hioctane_rate;
 
     const dynamicRates = {
       petrol_rate: petrolRate,
       diesel_rate: dieselRate,
+      super_rate: superRate,
       hioctane_rate: hioctaneRate,
       petrol: petrolRate,
       diesel: dieselRate,
@@ -110,13 +98,7 @@ export async function GET(
         .where(eq(shiftNozzleReadings.shift_id, activeShift.id));
 
       const readings = rawReadings.map((r) => {
-        const prod = (r.product || r.fuel_type || "").toLowerCase();
-        const fallbackRate = prod.includes("diesel") || prod.includes("hsd")
-          ? dieselRate
-          : prod.includes("hioctane") || prod.includes("hobc")
-          ? hioctaneRate
-          : petrolRate;
-
+        const fallbackRate = getRateForFuelType(r.product || r.fuel_type, centralRates);
         const effectiveRate = r.rate && Number(r.rate) > 0 ? Number(r.rate) : fallbackRate;
         return {
           ...r,
@@ -219,30 +201,8 @@ export async function POST(
       .leftJoin(tanks, eq(nozzles.tank_id, tanks.id))
       .where(eq(nozzles.pump_id, pumpId));
 
-    // Dynamic rates resolution
-    const [postDailyRates, postFuelRates] = await Promise.all([
-      db.select().from(dailyRates).where(eq(dailyRates.pump_id, pumpId)).orderBy(desc(dailyRates.id)).limit(1),
-      db.select().from(fuelRates).where(eq(fuelRates.pump_id, pumpId)),
-    ]);
-
-    let postPetrolRate = postDailyRates[0]?.petrol_rate || 0;
-    let postDieselRate = postDailyRates[0]?.diesel_rate || 0;
-    let postHioctaneRate = postDailyRates[0]?.hioctane_rate || 0;
-
-    for (const fr of postFuelRates) {
-      const prod = (fr.product || "").toLowerCase();
-      if ((prod.includes("petrol") || prod.includes("super")) && (!postPetrolRate || fr.current_rate > 0)) {
-        postPetrolRate = fr.current_rate;
-      } else if ((prod.includes("diesel") || prod.includes("hsd")) && (!postDieselRate || fr.current_rate > 0)) {
-        postDieselRate = fr.current_rate;
-      } else if ((prod.includes("hioctane") || prod.includes("hobc")) && (!postHioctaneRate || fr.current_rate > 0)) {
-        postHioctaneRate = fr.current_rate;
-      }
-    }
-
-    if (!postPetrolRate) postPetrolRate = 290.50;
-    if (!postDieselRate) postDieselRate = 285.00;
-    if (!postHioctaneRate) postHioctaneRate = 300.00;
+    // Dynamic rates resolution from Central Rates (fuel_rates)
+    const postCentralRates = await getCentralFuelRates(pumpId);
 
     // For each nozzle, determine opening reading and active fuel rate
     for (const nz of pumpNozzles) {
@@ -262,12 +222,7 @@ export async function POST(
         }
       }
 
-      const prod = (nz.product || nz.fuel_type || "").toLowerCase();
-      const initialRate = prod.includes("diesel") || prod.includes("hsd")
-        ? postDieselRate
-        : prod.includes("hioctane") || prod.includes("hobc")
-        ? postHioctaneRate
-        : postPetrolRate;
+      const initialRate = getRateForFuelType(nz.product || nz.fuel_type, postCentralRates);
 
       await db.insert(shiftNozzleReadings).values({
         shift_id: newShift.id,

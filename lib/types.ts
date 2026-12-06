@@ -78,7 +78,9 @@ export interface DailyRate {
   date: string;
   petrol_rate: number;
   diesel_rate: number;
+  super_rate?: number;
   hioctane_rate: number;
+  updated_at?: string;
 }
 
 export interface DailyReading {

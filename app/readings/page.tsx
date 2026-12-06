@@ -93,6 +93,14 @@ export default function DailyReadingsPage() {
     fetchReadings(selectedDate);
   }, [selectedDate]);
 
+  useEffect(() => {
+    const handleRatesUpdated = () => {
+      fetchReadings(selectedDate);
+    };
+    window.addEventListener("nexeta_rates_updated", handleRatesUpdated);
+    return () => window.removeEventListener("nexeta_rates_updated", handleRatesUpdated);
+  }, [selectedDate]);
+
   // Handle cell input changes
   const handleReadingChange = (
     index: number,
@@ -393,6 +401,11 @@ export default function DailyReadingsPage() {
           <span className="text-amber-800 font-mono font-bold whitespace-nowrap px-3 py-1 rounded-xl bg-amber-50 border border-amber-200">
             ڈیزل: {formatRs(rate.diesel_rate)} /L
           </span>
+          {rate.super_rate !== undefined && (
+            <span className="text-purple-800 font-mono font-bold whitespace-nowrap px-3 py-1 rounded-xl bg-purple-50 border border-purple-200">
+              سپر: {formatRs(rate.super_rate)} /L
+            </span>
+          )}
           <span className="text-pink-800 font-mono font-bold whitespace-nowrap px-3 py-1 rounded-xl bg-pink-50 border border-pink-200">
             اوکٹین: {formatRs(rate.hioctane_rate)} /L
           </span>

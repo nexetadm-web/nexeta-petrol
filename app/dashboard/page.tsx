@@ -50,6 +50,7 @@ export default function StationDashboard() {
         date: local.date,
         petrol_rate: local.petrol_rate,
         diesel_rate: local.diesel_rate,
+        super_rate: local.super_rate,
         hioctane_rate: local.hioctane_rate,
       };
     }
@@ -110,6 +111,7 @@ export default function StationDashboard() {
               date: local.date,
               petrol_rate: local.petrol_rate,
               diesel_rate: local.diesel_rate,
+              super_rate: local.super_rate,
               hioctane_rate: local.hioctane_rate,
             });
           }

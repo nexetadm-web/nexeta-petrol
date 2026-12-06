@@ -92,11 +92,24 @@ export default function PartiesPage() {
     if (!pumpId) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/pumps/${pumpId}/parties`);
-      const data = await res.json();
+      const [resParties, resRates] = await Promise.all([
+        fetch(`/api/pumps/${pumpId}/parties`),
+        fetch(`/api/pumps/${pumpId}/rates`).catch(() => null),
+      ]);
+      const data = await resParties.json();
       if (data.success) {
         setParties(data.parties || []);
         if (data.pump_name) setPumpName(data.pump_name);
+      }
+      // Auto-fill fuel rate from central rates
+      if (resRates && resRates.ok) {
+        try {
+          const ratesData = await resRates.json();
+          if (ratesData.success && ratesData.current_rates) {
+            const petrolRate = ratesData.current_rates.find((r: any) => r.product === "Petrol")?.current_rate;
+            if (petrolRate) setFuelRate(petrolRate.toString());
+          }
+        } catch {}
       }
     } catch (e) {
       console.error("Parties load error:", e);

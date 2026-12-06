@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { fuelRates, fuelRatesHistory, dailyRates, pumps } from "@/lib/schema";
 import { eq, and, desc, isNull } from "drizzle-orm";
 import { getTodayDatePK } from "@/lib/formatters";
+import { syncDailyRatesAndReadings } from "@/lib/rates";
 
 export const dynamic = "force-dynamic";
 
@@ -172,32 +173,10 @@ export async function POST(
       });
     }
 
-    // 5. Sync with daily_rates for today
+    // 5. Sync daily_rates and today's daily_readings from the authoritative fuel_rates table
+    let syncedRates = null;
     try {
-      const today = getTodayDatePK();
-      const [todayDailyRate] = await db
-        .select()
-        .from(dailyRates)
-        .where(and(eq(dailyRates.pump_id, pumpId), eq(dailyRates.date, today)));
-
-      const pRate = product === "Petrol" ? newRate : todayDailyRate?.petrol_rate || 260;
-      const dRate = product === "Diesel" ? newRate : todayDailyRate?.diesel_rate || 268;
-      const hRate = product === "HOBC" ? newRate : todayDailyRate?.hioctane_rate || 295;
-
-      if (todayDailyRate) {
-        await db
-          .update(dailyRates)
-          .set({ petrol_rate: pRate, diesel_rate: dRate, hioctane_rate: hRate })
-          .where(eq(dailyRates.id, todayDailyRate.id));
-      } else {
-        await db.insert(dailyRates).values({
-          pump_id: pumpId,
-          date: today,
-          petrol_rate: pRate,
-          diesel_rate: dRate,
-          hioctane_rate: hRate,
-        });
-      }
+      syncedRates = await syncDailyRatesAndReadings(pumpId);
     } catch (syncErr) {
       console.warn("Daily rates sync notice:", syncErr);
     }
@@ -220,6 +199,7 @@ export async function POST(
         ? "آپ نے ماضی کا ریٹ لگایا ہے، رپورٹس اور نوزل سیلز خود بخود درست ریٹ کے ساتھ اپڈیٹ ہو جائیں گی"
         : null,
       history_entry: newHistoryRow,
+      synced_rates: syncedRates,
     });
   } catch (error: any) {
     console.error("POST fuel rate error:", error);

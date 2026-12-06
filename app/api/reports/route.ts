@@ -14,6 +14,7 @@ import {
 import { eq, like, and } from "drizzle-orm";
 import { getTodayDateString } from "@/lib/formatters";
 import { getCurrentPumpId } from "@/lib/auth";
+import { getRatesForDate } from "@/lib/rates";
 
 export const dynamic = "force-dynamic";
 
@@ -185,8 +186,7 @@ export async function GET(request: Request) {
     }
 
     // Single Date Detailed Pump Report
-    const ratesResult = await db.select().from(dailyRates).where(and(eq(dailyRates.date, date), eq(dailyRates.pump_id, pumpId)));
-    const rate = ratesResult[0] || null;
+    const rate = await getRatesForDate(pumpId, date);
 
     const readings = await db
       .select({

@@ -4,6 +4,7 @@ import { nozzles, tanks, dailyRates, dailyReadings } from "@/lib/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { getTodayDatePK, formatDate, toStandardYMD } from "@/lib/formatters";
 import { getCurrentPumpId } from "@/lib/auth";
+import { getRatesForDate, getRateForFuelType } from "@/lib/rates";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +30,8 @@ export async function GET(request: Request) {
       .leftJoin(tanks, eq(nozzles.tank_id, tanks.id))
       .where(eq(nozzles.pump_id, pumpId));
 
-    // 2. Fetch daily rates for this date and pump
-    const allRates = await db.select().from(dailyRates).where(eq(dailyRates.pump_id, pumpId));
-    const rate = allRates.find((r) => r.date === date || r.date === ymdDate) || null;
+    // 2. Fetch rates for this date and pump from Central Rates
+    const rate = await getRatesForDate(pumpId, date);
 
     // 3. Fetch all readings for this pump
     const allStoredReadings = await db.select().from(dailyReadings).where(eq(dailyReadings.pump_id, pumpId));
@@ -71,12 +71,7 @@ export async function GET(request: Request) {
       const prevClosing = prevMap.get(nz.id) || 0;
       const existing = currentMap.get(nz.id);
 
-      let fuelRate = 0;
-      if (rate) {
-        if (nz.fuelType === "Diesel") fuelRate = rate.diesel_rate;
-        else if (nz.fuelType === "HiOctane") fuelRate = rate.hioctane_rate;
-        else fuelRate = rate.petrol_rate;
-      }
+      const fuelRate = rate ? getRateForFuelType(nz.fuelType, rate) : 0;
 
       const startReading = existing
         ? (existing.start_reading ?? existing.morning_reading)
@@ -136,19 +131,8 @@ export async function POST(request: Request) {
     const targetDate = formatDate(date);
     const ymdDate = toStandardYMD(date);
 
-    // Fetch rate for this date & pump
-    const allRates = await db.select().from(dailyRates).where(eq(dailyRates.pump_id, pumpId));
-    const rate = allRates.find((r) => r.date === targetDate || r.date === ymdDate);
-
-    if (!rate) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "پہلے اس تاریخ کا ریٹ سیٹ کریں (Daily rate must be set for this date first)",
-        },
-        { status: 400 }
-      );
-    }
+    // Fetch rate for this date & pump from Central Rates
+    const rate = await getRatesForDate(pumpId, targetDate);
 
     for (const item of readings) {
       const { 
@@ -180,9 +164,7 @@ export async function POST(request: Request) {
       if (nzList.length === 0) continue;
       const nz = nzList[0];
 
-      let fuelRate = rate.petrol_rate;
-      if (nz.fuelType === "Diesel") fuelRate = rate.diesel_rate;
-      else if (nz.fuelType === "HiOctane") fuelRate = rate.hioctane_rate;
+      const fuelRate = getRateForFuelType(nz.fuelType, rate);
 
       const amount = litresSold * fuelRate;
 

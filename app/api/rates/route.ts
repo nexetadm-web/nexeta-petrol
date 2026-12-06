@@ -4,6 +4,7 @@ import { dailyRates, dailyReadings, nozzles, tanks, fuelRates } from "@/lib/sche
 import { eq, desc, and, or } from "drizzle-orm";
 import { getTodayDateString, getTodayDatePK, formatDate, toStandardYMD } from "@/lib/formatters";
 import { getCurrentPumpId } from "@/lib/auth";
+import { getRatesForDate } from "@/lib/rates";
 
 export const dynamic = "force-dynamic";
 
@@ -38,43 +39,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: true, rates: allRates });
     }
 
-    const targetDate = date || getTodayDateString();
-    const altDate = getAlternateDateFormat(targetDate);
-
-    let rateRecords = await db
-      .select()
-      .from(dailyRates)
-      .where(
-        and(
-          eq(dailyRates.pump_id, pumpId),
-          or(eq(dailyRates.date, targetDate), eq(dailyRates.date, altDate))
-        )
-      )
-      .limit(1);
-
-    // If no daily rate found for today, check latest fuelRates as fallback
-    let rate = rateRecords.length > 0 ? rateRecords[0] : null;
-    if (!rate) {
-      const liveFuelRates = await db
-        .select()
-        .from(fuelRates)
-        .where(eq(fuelRates.pump_id, pumpId));
-
-      if (liveFuelRates.length > 0) {
-        const pRate = liveFuelRates.find((f) => f.product === "Petrol" || f.product === "Super")?.current_rate || 285.5;
-        const dRate = liveFuelRates.find((f) => f.product === "Diesel")?.current_rate || 292.0;
-        const hRate = liveFuelRates.find((f) => f.product === "HOBC" || f.product === "HiOctane")?.current_rate || 312.0;
-
-        rate = {
-          id: 0,
-          pump_id: pumpId,
-          date: targetDate,
-          petrol_rate: pRate,
-          diesel_rate: dRate,
-          hioctane_rate: hRate,
-        } as any;
-      }
-    }
+    const targetDate = date || getTodayDatePK();
+    const rate = await getRatesForDate(pumpId, targetDate);
 
     return NextResponse.json({
       success: true,

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import { 
@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { formatRs, formatLitres } from "@/lib/formatters";
 import { Tank, Nozzle } from "@/lib/types";
-import { saveRateLocal, getSavedRateLocal, formatLastUpdatedText } from "@/lib/store/rates";
+import { getSavedRateLocal, formatLastUpdatedText } from "@/lib/store/rates";
 
 export default function SettingsPage() {
   const [tanksList, setTanksList] = useState<any[]>([]);
@@ -27,12 +27,10 @@ export default function SettingsPage() {
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Fuel Rates State (Petrol, Diesel, HiOctane)
+  // Fuel Rates State (READ-ONLY - edit via Daily Rates page)
   const [petrolRate, setPetrolRate] = useState("290.50");
   const [dieselRate, setDieselRate] = useState("280.30");
   const [hioctaneRate, setHioctaneRate] = useState("300.00");
-  const [rateEffectiveDate, setRateEffectiveDate] = useState(new Date().toISOString().split("T")[0]);
-  const [savingRates, setSavingRates] = useState(false);
   const [lastRateUpdated, setLastRateUpdated] = useState("");
 
   // Station Profile State (Dynamic Header)
@@ -139,49 +137,6 @@ export default function SettingsPage() {
     }
   };
 
-  const handleSaveRates = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const p = parseFloat(petrolRate);
-    const d = parseFloat(dieselRate);
-    const h = parseFloat(hioctaneRate);
-    if (isNaN(p) || isNaN(d)) {
-      alert("براہ کرم درست ریٹ درج کریں");
-      return;
-    }
-    try {
-      setSavingRates(true);
-      setErrorMsg("");
-      const res = await fetch("/api/rates", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date: rateEffectiveDate || new Date().toISOString().split("T")[0],
-          petrol_rate: p,
-          diesel_rate: d,
-          hioctane_rate: isNaN(h) ? 0 : h,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "Failed to save rates");
-
-      // Save to localStorage + dispatch event
-      saveRateLocal({
-        petrol_rate: p,
-        diesel_rate: d,
-        hioctane_rate: isNaN(h) ? 0 : h,
-        date: rateEffectiveDate || new Date().toISOString().split("T")[0],
-      });
-
-      setSuccessMsg(`فیول ریٹس کامیابی سے محفوظ ہو گئے! پٹرول: Rs. ${p} | ڈیزل: Rs. ${d} (اب تمام شفٹس اور ڈیش بورڈ میں یہی ریٹ لاگو ہے)`);
-      setLastRateUpdated(formatLastUpdatedText(new Date()));
-      setTimeout(() => setSuccessMsg(""), 5000);
-    } catch (err: any) {
-      setErrorMsg(err.message || "Error saving fuel rates");
-    } finally {
-      setSavingRates(false);
-    }
-  };
-
   const handleSaveStation = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -198,7 +153,7 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update station");
-      setSuccessMsg(`پمپ کا نام "${stationName}" اور تفصیلات کامیابی سے محفوظ ہو گئیں! اب تمام PDF اور رپورٹس میں یہی نام ظاہر ہو گا۔`);
+      setSuccessMsg(`Ù¾Ù…Ù¾ Ú©Ø§ Ù†Ø§Ù… "${stationName}" Ø§ÙˆØ± ØªÙØµÛŒÙ„Ø§Øª Ú©Ø§Ù…ÛŒØ§Ø¨ÛŒ Ø³Û’ Ù…Ø­ÙÙˆØ¸ ÛÙˆ Ú¯Ø¦ÛŒÚº! Ø§Ø¨ ØªÙ…Ø§Ù… PDF Ø§ÙˆØ± Ø±Ù¾ÙˆØ±Ù¹Ø³ Ù…ÛŒÚº ÛŒÛÛŒ Ù†Ø§Ù… Ø¸Ø§ÛØ± ÛÙˆ Ú¯Ø§Û”`);
       setTimeout(() => setSuccessMsg(""), 5000);
     } catch (err: any) {
       setErrorMsg(err.message || "Error saving station profile");
@@ -211,7 +166,7 @@ export default function SettingsPage() {
     e.preventDefault();
     const val = parseFloat(lowStockThreshold);
     if (isNaN(val) || val < 1 || val > 90) {
-      alert("براہ کرم 1% سے 90% کے درمیان الرٹ ویلیو درج کریں");
+      alert("Ø¨Ø±Ø§Û Ú©Ø±Ù… 1% Ø³Û’ 90% Ú©Û’ Ø¯Ø±Ù…ÛŒØ§Ù† Ø§Ù„Ø±Ù¹ ÙˆÛŒÙ„ÛŒÙˆ Ø¯Ø±Ø¬ Ú©Ø±ÛŒÚº");
       return;
     }
     try {
@@ -223,7 +178,7 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update setting");
-      setSuccessMsg(`کم اسٹاک الرٹ کی حد کامیابی سے ${val}% پر مقرر کر دی گئی!`);
+      setSuccessMsg(`Ú©Ù… Ø§Ø³Ù¹Ø§Ú© Ø§Ù„Ø±Ù¹ Ú©ÛŒ Ø­Ø¯ Ú©Ø§Ù…ÛŒØ§Ø¨ÛŒ Ø³Û’ ${val}% Ù¾Ø± Ù…Ù‚Ø±Ø± Ú©Ø± Ø¯ÛŒ Ú¯Ø¦ÛŒ!`);
       setTimeout(() => setSuccessMsg(""), 5000);
     } catch (err: any) {
       setErrorMsg(err.message || "Error saving setting");
@@ -261,7 +216,7 @@ export default function SettingsPage() {
 
       setTankName("");
       fetchData();
-      setSuccessMsg("نیا ٹینک کامیابی سے شامل ہو گیا!");
+      setSuccessMsg("Ù†ÛŒØ§ Ù¹ÛŒÙ†Ú© Ú©Ø§Ù…ÛŒØ§Ø¨ÛŒ Ø³Û’ Ø´Ø§Ù…Ù„ ÛÙˆ Ú¯ÛŒØ§!");
       setTimeout(() => setSuccessMsg(""), 4000);
     } catch (err: any) {
       setErrorMsg(err.message || "Error adding tank");
@@ -272,7 +227,7 @@ export default function SettingsPage() {
 
   // Handle Delete Tank
   const handleDeleteTank = async (id: number) => {
-    if (!confirm("کیا آپ واقعی اس ٹینک کو ڈیلیٹ کرنا چاہتے ہیں؟ اس سے منسلک نوزلز بھی ڈیلیٹ ہو جائیں گی۔")) return;
+    if (!confirm("Ú©ÛŒØ§ Ø¢Ù¾ ÙˆØ§Ù‚Ø¹ÛŒ Ø§Ø³ Ù¹ÛŒÙ†Ú© Ú©Ùˆ ÚˆÛŒÙ„ÛŒÙ¹ Ú©Ø±Ù†Ø§ Ú†Ø§ÛØªÛ’ ÛÛŒÚºØŸ Ø§Ø³ Ø³Û’ Ù…Ù†Ø³Ù„Ú© Ù†ÙˆØ²Ù„Ø² Ø¨Ú¾ÛŒ ÚˆÛŒÙ„ÛŒÙ¹ ÛÙˆ Ø¬Ø§Ø¦ÛŒÚº Ú¯ÛŒÛ”")) return;
 
     try {
       const res = await fetch(`/api/tanks?id=${id}`, { method: "DELETE" });
@@ -280,7 +235,7 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.error || "Failed to delete tank");
 
       fetchData();
-      setSuccessMsg("ٹینک ڈیلیٹ ہو گیا");
+      setSuccessMsg("Ù¹ÛŒÙ†Ú© ÚˆÛŒÙ„ÛŒÙ¹ ÛÙˆ Ú¯ÛŒØ§");
       setTimeout(() => setSuccessMsg(""), 3000);
     } catch (err: any) {
       setErrorMsg(err.message || "Error deleting tank");
@@ -291,7 +246,7 @@ export default function SettingsPage() {
   const handleAddNozzle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (nozzlesList.length >= 20) {
-      setErrorMsg("زیادہ سے زیادہ 20 نوزلز کی اجازت ہے (Maximum 20 nozzles limit reached)");
+      setErrorMsg("Ø²ÛŒØ§Ø¯Û Ø³Û’ Ø²ÛŒØ§Ø¯Û 20 Ù†ÙˆØ²Ù„Ø² Ú©ÛŒ Ø§Ø¬Ø§Ø²Øª ÛÛ’ (Maximum 20 nozzles limit reached)");
       return;
     }
 
@@ -312,7 +267,7 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.error || "Failed to add nozzle");
 
       fetchData();
-      setSuccessMsg("نئی نوزل کامیابی سے شامل ہو گئی!");
+      setSuccessMsg("Ù†Ø¦ÛŒ Ù†ÙˆØ²Ù„ Ú©Ø§Ù…ÛŒØ§Ø¨ÛŒ Ø³Û’ Ø´Ø§Ù…Ù„ ÛÙˆ Ú¯Ø¦ÛŒ!");
       setTimeout(() => setSuccessMsg(""), 4000);
     } catch (err: any) {
       setErrorMsg(err.message || "Error adding nozzle");
@@ -324,11 +279,11 @@ export default function SettingsPage() {
   // Handle Delete Nozzle
   const handleDeleteNozzle = async (id: number) => {
     if (nozzlesList.length <= 4) {
-      setErrorMsg("کم از کم 4 نوزلز لازمی ہیں (Minimum 4 nozzles required)");
+      setErrorMsg("Ú©Ù… Ø§Ø² Ú©Ù… 4 Ù†ÙˆØ²Ù„Ø² Ù„Ø§Ø²Ù…ÛŒ ÛÛŒÚº (Minimum 4 nozzles required)");
       return;
     }
 
-    if (!confirm("کیا آپ واقعی اس نوزل کو حذف کرنا چاہتے ہیں؟")) return;
+    if (!confirm("Ú©ÛŒØ§ Ø¢Ù¾ ÙˆØ§Ù‚Ø¹ÛŒ Ø§Ø³ Ù†ÙˆØ²Ù„ Ú©Ùˆ Ø­Ø°Ù Ú©Ø±Ù†Ø§ Ú†Ø§ÛØªÛ’ ÛÛŒÚºØŸ")) return;
 
     try {
       const res = await fetch(`/api/nozzles?id=${id}`, { method: "DELETE" });
@@ -336,7 +291,7 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.error || "Failed to delete nozzle");
 
       fetchData();
-      setSuccessMsg("نوزل ڈیلیٹ ہو گئی");
+      setSuccessMsg("Ù†ÙˆØ²Ù„ ÚˆÛŒÙ„ÛŒÙ¹ ÛÙˆ Ú¯Ø¦ÛŒ");
       setTimeout(() => setSuccessMsg(""), 3000);
     } catch (err: any) {
       setErrorMsg(err.message || "Error deleting nozzle");
@@ -374,7 +329,7 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.error || "Failed to update tank");
 
       setShowEditTankModal(false);
-      setSuccessMsg("ٹینک کامیابی سے اپ ڈیٹ ہو گیا!");
+      setSuccessMsg("Ù¹ÛŒÙ†Ú© Ú©Ø§Ù…ÛŒØ§Ø¨ÛŒ Ø³Û’ Ø§Ù¾ ÚˆÛŒÙ¹ ÛÙˆ Ú¯ÛŒØ§!");
       setTimeout(() => setSuccessMsg(""), 4000);
       fetchData();
     } catch (err: any) {
@@ -411,7 +366,7 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.error || "Failed to update nozzle");
 
       setShowEditNozzleModal(false);
-      setSuccessMsg("نوزل کامیابی سے اپ ڈیٹ ہو گئی!");
+      setSuccessMsg("Ù†ÙˆØ²Ù„ Ú©Ø§Ù…ÛŒØ§Ø¨ÛŒ Ø³Û’ Ø§Ù¾ ÚˆÛŒÙ¹ ÛÙˆ Ú¯Ø¦ÛŒ!");
       setTimeout(() => setSuccessMsg(""), 4000);
       fetchData();
     } catch (err: any) {
@@ -427,11 +382,11 @@ export default function SettingsPage() {
           <span className="p-2 rounded-2xl bg-indigo-100 text-indigo-700">
             <Settings className="w-6 h-6" />
           </span>
-          <span>ٹینک اور نوزل سیٹنگز</span>
+          <span>Ù¹ÛŒÙ†Ú© Ø§ÙˆØ± Ù†ÙˆØ²Ù„ Ø³ÛŒÙ¹Ù†Ú¯Ø²</span>
           <span className="text-slate-400 font-normal text-xl sm:text-2xl">| Dynamic Nozzles & Tanks</span>
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
-          4 سے 20 نوزلز کی متحرک (Dynamic) کنفیگریشن اور انڈرگراؤنڈ اسٹوریج ٹینکس کا انتظام
+          4 Ø³Û’ 20 Ù†ÙˆØ²Ù„Ø² Ú©ÛŒ Ù…ØªØ­Ø±Ú© (Dynamic) Ú©Ù†ÙÛŒÚ¯Ø±ÛŒØ´Ù† Ø§ÙˆØ± Ø§Ù†ÚˆØ±Ú¯Ø±Ø§Ø¤Ù†Úˆ Ø§Ø³Ù¹ÙˆØ±ÛŒØ¬ Ù¹ÛŒÙ†Ú©Ø³ Ú©Ø§ Ø§Ù†ØªØ¸Ø§Ù…
         </p>
       </div>
 
@@ -458,10 +413,10 @@ export default function SettingsPage() {
             </span>
             <div>
               <h3 className="text-base font-black text-slate-900">
-                پٹرول پمپ پروفائل و نام (Station Profile & Dynamic Header)
+                Ù¾Ù¹Ø±ÙˆÙ„ Ù¾Ù…Ù¾ Ù¾Ø±ÙˆÙØ§Ø¦Ù„ Ùˆ Ù†Ø§Ù… (Station Profile & Dynamic Header)
               </h3>
               <p className="text-xs text-slate-500">
-                یہاں درج کردہ نام، پتہ اور فون نمبر خودکار طور پر تمام PDF رپورٹس، ایکسل اور ڈیش بورڈ پر ظاہر ہوں گے
+                ÛŒÛØ§Úº Ø¯Ø±Ø¬ Ú©Ø±Ø¯Û Ù†Ø§Ù…ØŒ Ù¾ØªÛ Ø§ÙˆØ± ÙÙˆÙ† Ù†Ù…Ø¨Ø± Ø®ÙˆØ¯Ú©Ø§Ø± Ø·ÙˆØ± Ù¾Ø± ØªÙ…Ø§Ù… PDF Ø±Ù¾ÙˆØ±Ù¹Ø³ØŒ Ø§ÛŒÚ©Ø³Ù„ Ø§ÙˆØ± ÚˆÛŒØ´ Ø¨ÙˆØ±Úˆ Ù¾Ø± Ø¸Ø§ÛØ± ÛÙˆÚº Ú¯Û’
               </p>
             </div>
           </div>
@@ -470,21 +425,21 @@ export default function SettingsPage() {
         <form onSubmit={handleSaveStation} className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-black text-slate-700 mb-1">
-              پمپ کا نام (Station Name) *
+              Ù¾Ù…Ù¾ Ú©Ø§ Ù†Ø§Ù… (Station Name) *
             </label>
             <input
               type="text"
               required
               value={stationName}
               onChange={(e) => setStationName(e.target.value)}
-              placeholder="مثلاً Test Pump Sillanwali"
+              placeholder="Ù…Ø«Ù„Ø§Ù‹ Test Pump Sillanwali"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-600"
             />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              فون نمبر (Phone)
+              ÙÙˆÙ† Ù†Ù…Ø¨Ø± (Phone)
             </label>
             <input
               type="text"
@@ -497,7 +452,7 @@ export default function SettingsPage() {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              پتہ و شہر (Address & City)
+              Ù¾ØªÛ Ùˆ Ø´ÛØ± (Address & City)
             </label>
             <input
               type="text"
@@ -514,7 +469,7 @@ export default function SettingsPage() {
               disabled={savingStation}
               className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all disabled:opacity-50"
             >
-              {savingStation ? "محفوظ ہو رہا ہے..." : "پمپ پروفائل محفوظ کریں (Save Station Profile)"}
+              {savingStation ? "Ù…Ø­ÙÙˆØ¸ ÛÙˆ Ø±ÛØ§ ÛÛ’..." : "Ù¾Ù…Ù¾ Ù¾Ø±ÙˆÙØ§Ø¦Ù„ Ù…Ø­ÙÙˆØ¸ Ú©Ø±ÛŒÚº (Save Station Profile)"}
             </button>
           </div>
         </form>
@@ -529,103 +484,59 @@ export default function SettingsPage() {
             </span>
             <div>
               <h3 className="text-base font-black text-slate-900">
-                روزانہ فیول ریٹس (Daily Fuel Prices & Rates Configuration)
+                Ø±ÙˆØ²Ø§Ù†Û ÙÛŒÙˆÙ„ Ø±ÛŒÙ¹Ø³ (Daily Fuel Prices & Rates Configuration)
               </h3>
               <p className="text-xs text-slate-500">
-                یہاں مقرر کردہ ریٹس ڈیش بورڈ، شفٹ کلوزنگ، نوزل میٹر اور تمام انوائسز میں فوری طور پر لاگو ہوں گے
+                ÛŒÛØ§Úº Ù…Ù‚Ø±Ø± Ú©Ø±Ø¯Û Ø±ÛŒÙ¹Ø³ ÚˆÛŒØ´ Ø¨ÙˆØ±ÚˆØŒ Ø´ÙÙ¹ Ú©Ù„ÙˆØ²Ù†Ú¯ØŒ Ù†ÙˆØ²Ù„ Ù…ÛŒÙ¹Ø± Ø§ÙˆØ± ØªÙ…Ø§Ù… Ø§Ù†ÙˆØ§Ø¦Ø³Ø² Ù…ÛŒÚº ÙÙˆØ±ÛŒ Ø·ÙˆØ± Ù¾Ø± Ù„Ø§Ú¯Ùˆ ÛÙˆÚº Ú¯Û’
               </p>
             </div>
           </div>
           {lastRateUpdated && (
             <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full border border-slate-200 self-start sm:self-auto">
-              آخری تبدیلی: {lastRateUpdated}
+              Ø¢Ø®Ø±ÛŒ ØªØ¨Ø¯ÛŒÙ„ÛŒ: {lastRateUpdated}
             </span>
           )}
         </div>
 
-        <form onSubmit={handleSaveRates} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
             <div>
-              <label className="block text-xs font-black text-emerald-800 mb-1">
-                پٹرول ریٹ فی لیٹر (Petrol Rs/L) *
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={petrolRate}
-                  onChange={(e) => setPetrolRate(e.target.value)}
-                  placeholder="310.00"
-                  className="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40 text-sm font-mono font-black text-slate-900 focus:outline-none focus:border-emerald-600 text-right"
-                />
-              </div>
-              <span className="text-[10px] text-slate-400 font-medium">Standard Motor Gasoline</span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-black text-amber-800 mb-1">
-                ڈیزل ریٹ فی لیٹر (HSD / Diesel Rs/L) *
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={dieselRate}
-                  onChange={(e) => setDieselRate(e.target.value)}
-                  placeholder="295.00"
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-sm font-mono font-black text-slate-900 focus:outline-none focus:border-amber-600 text-right"
-                />
-              </div>
-              <span className="text-[10px] text-slate-400 font-medium">High Speed Diesel</span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-black text-blue-800 mb-1">
-                ہائی اوکٹین / سپر (HiOctane / Super Rs/L)
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  step="0.01"
-                  value={hioctaneRate}
-                  onChange={(e) => setHioctaneRate(e.target.value)}
-                  placeholder="320.00"
-                  className="w-full px-3 py-2 rounded-xl border border-blue-300 bg-blue-50/40 text-sm font-mono font-black text-slate-900 focus:outline-none focus:border-blue-600 text-right"
-                />
-              </div>
-              <span className="text-[10px] text-slate-400 font-medium">HOBC / Premium Octane</span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                تاریخ نفاذ (Effective Date)
-              </label>
-              <input
-                type="date"
-                value={rateEffectiveDate}
-                onChange={(e) => setRateEffectiveDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-indigo-600"
-              />
-              <span className="text-[10px] text-slate-400 font-medium">Rate applies from this date</span>
+              <div className="text-[10px] text-emerald-800 uppercase font-bold">Petrol (پٹرول)</div>
+              <div className="text-lg font-black text-slate-900 font-mono">Rs. {petrolRate}</div>
+              <div className="text-[10px] text-slate-400">Standard Motor Gasoline</div>
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
-            <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>ریٹ محفوظ کرنے سے تمام نوزلز اور موجودہ شفٹ پر نیا ریٹ فوری لاگو ہو جائے گا</span>
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-amber-50 border border-amber-200">
+            <div className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+            <div>
+              <div className="text-[10px] text-amber-800 uppercase font-bold">Diesel (ڈیزل)</div>
+              <div className="text-lg font-black text-slate-900 font-mono">Rs. {dieselRate}</div>
+              <div className="text-[10px] text-slate-400">High Speed Diesel</div>
             </div>
-            <button
-              type="submit"
-              disabled={savingRates}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs shadow-md transition-all disabled:opacity-50 hover:shadow-lg"
-            >
-              {savingRates ? "محفوظ ہو رہا ہے..." : "فیول ریٹس محفوظ کریں (Save Fuel Rates)"}
-            </button>
           </div>
-        </form>
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-blue-50 border border-blue-200">
+            <div className="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0" />
+            <div>
+              <div className="text-[10px] text-blue-800 uppercase font-bold">Super / HOBC (اوکٹین)</div>
+              <div className="text-lg font-black text-slate-900 font-mono">Rs. {hioctaneRate}</div>
+              <div className="text-[10px] text-slate-400">HOBC / Premium Octane</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+          <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-slate-300" />
+            <span>ریٹ تبدیل کرنے کے لیے صرف Daily Rates صفحہ استعمال کریں</span>
+          </div>
+          <a
+            href="/rates"
+            className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-md transition-all"
+          >
+            Daily Rates پر جائیں
+          </a>
+        </div>
       </div>
 
       {/* Dynamic Nozzles & Low Stock Threshold Row */}
@@ -639,21 +550,21 @@ export default function SettingsPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-black text-slate-900 text-sm">
-                  متحرک نوزلز (Dynamic Nozzles)
+                  Ù…ØªØ­Ø±Ú© Ù†ÙˆØ²Ù„Ø² (Dynamic Nozzles)
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[10px] text-indigo-700 font-bold">
-                  4 تا 20 نوزلز
+                  4 ØªØ§ 20 Ù†ÙˆØ²Ù„Ø²
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                فعال نوزلز کی کل تعداد
+                ÙØ¹Ø§Ù„ Ù†ÙˆØ²Ù„Ø² Ú©ÛŒ Ú©Ù„ ØªØ¹Ø¯Ø§Ø¯
               </p>
             </div>
           </div>
           <div className="text-right">
-            <div className="text-xs text-slate-500 font-medium">باقی گنجائش:</div>
+            <div className="text-xs text-slate-500 font-medium">Ø¨Ø§Ù‚ÛŒ Ú¯Ù†Ø¬Ø§Ø¦Ø´:</div>
             <div className="text-xs font-mono font-black text-emerald-700">
-              {20 - nozzlesList.length} مزید نوزلز
+              {20 - nozzlesList.length} Ù…Ø²ÛŒØ¯ Ù†ÙˆØ²Ù„Ø²
             </div>
           </div>
         </div>
@@ -662,19 +573,19 @@ export default function SettingsPage() {
         <div className="bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100 rounded-2xl p-5 border-l-4 border-amber-500 border border-amber-200/70 shadow-md flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-amber-200 text-amber-800 flex items-center justify-center font-black text-xl">
-              ⚠️
+              âš ï¸
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-black text-slate-900 text-sm">
-                  کم اسٹاک الرٹ کی حد (Low Stock Alert)
+                  Ú©Ù… Ø§Ø³Ù¹Ø§Ú© Ø§Ù„Ø±Ù¹ Ú©ÛŒ Ø­Ø¯ (Low Stock Alert)
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-900 text-[10px] font-bold">
                   Editable
                 </span>
               </div>
               <p className="text-xs text-amber-900 font-medium mt-0.5">
-                ٹینک گنجائش کا کتنا فیصد باقی رہنے پر الرٹ آئے
+                Ù¹ÛŒÙ†Ú© Ú¯Ù†Ø¬Ø§Ø¦Ø´ Ú©Ø§ Ú©ØªÙ†Ø§ ÙÛŒØµØ¯ Ø¨Ø§Ù‚ÛŒ Ø±ÛÙ†Û’ Ù¾Ø± Ø§Ù„Ø±Ù¹ Ø¢Ø¦Û’
               </p>
             </div>
           </div>
@@ -698,7 +609,7 @@ export default function SettingsPage() {
               disabled={savingThreshold}
               className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition-all hover:scale-102 disabled:opacity-50"
             >
-              {savingThreshold ? "..." : "محفوظ"}
+              {savingThreshold ? "..." : "Ù…Ø­ÙÙˆØ¸"}
             </button>
           </form>
         </div>
@@ -710,13 +621,13 @@ export default function SettingsPage() {
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-md">
             <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
               <Droplet className="w-4 h-4 text-cyan-600" />
-              <span>نیا انڈرگراؤنڈ ٹینک بنائیں (Add Tank)</span>
+              <span>Ù†ÛŒØ§ Ø§Ù†ÚˆØ±Ú¯Ø±Ø§Ø¤Ù†Úˆ Ù¹ÛŒÙ†Ú© Ø¨Ù†Ø§Ø¦ÛŒÚº (Add Tank)</span>
             </h2>
 
             <form onSubmit={handleAddTank} className="space-y-3.5">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  ٹینک کا نام (Tank Name)
+                  Ù¹ÛŒÙ†Ú© Ú©Ø§ Ù†Ø§Ù… (Tank Name)
                 </label>
                 <input
                   type="text"
@@ -730,23 +641,23 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  ایندھن کی قسم (Fuel Type)
+                  Ø§ÛŒÙ†Ø¯Ú¾Ù† Ú©ÛŒ Ù‚Ø³Ù… (Fuel Type)
                 </label>
                 <select
                   value={fuelType}
                   onChange={(e) => setFuelType(e.target.value as any)}
                   className="w-full py-2.5 px-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 bg-white focus:border-indigo-500"
                 >
-                  <option value="Petrol">Super Petrol (پٹرول)</option>
-                  <option value="Diesel">High Speed Diesel (ڈیزل)</option>
-                  <option value="HiOctane">Hi-Octane HOBC (اوکٹین)</option>
+                  <option value="Petrol">Super Petrol (Ù¾Ù¹Ø±ÙˆÙ„)</option>
+                  <option value="Diesel">High Speed Diesel (ÚˆÛŒØ²Ù„)</option>
+                  <option value="HiOctane">Hi-Octane HOBC (Ø§ÙˆÚ©Ù¹ÛŒÙ†)</option>
                 </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                    کل گنجائش لیٹرز (Capacity)
+                    Ú©Ù„ Ú¯Ù†Ø¬Ø§Ø¦Ø´ Ù„ÛŒÙ¹Ø±Ø² (Capacity)
                   </label>
                   <input
                     type="number"
@@ -760,7 +671,7 @@ export default function SettingsPage() {
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                    موجودہ اسٹاک (Initial Stock)
+                    Ù…ÙˆØ¬ÙˆØ¯Û Ø§Ø³Ù¹Ø§Ú© (Initial Stock)
                   </label>
                   <input
                     type="number"
@@ -779,7 +690,7 @@ export default function SettingsPage() {
                   disabled={addingTank}
                   className="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-md transition-all hover:scale-102 disabled:opacity-50"
                 >
-                  {addingTank ? "شامل ہو رہا ہے..." : "ٹینک شامل کریں (Create Tank)"}
+                  {addingTank ? "Ø´Ø§Ù…Ù„ ÛÙˆ Ø±ÛØ§ ÛÛ’..." : "Ù¹ÛŒÙ†Ú© Ø´Ø§Ù…Ù„ Ú©Ø±ÛŒÚº (Create Tank)"}
                 </button>
               </div>
             </form>
@@ -789,7 +700,7 @@ export default function SettingsPage() {
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-md">
             <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-slate-800">
-                فعال ٹینکس (Active Fuel Tanks)
+                ÙØ¹Ø§Ù„ Ù¹ÛŒÙ†Ú©Ø³ (Active Fuel Tanks)
               </span>
               <span className="text-xs text-slate-500 font-mono font-bold">({tanksList.length} tanks)</span>
             </div>
@@ -804,7 +715,7 @@ export default function SettingsPage() {
                       <div>
                         <div className="font-bold text-slate-900 text-sm">{tank.name}</div>
                         <div className="text-[11px] text-slate-500 font-medium">
-                          {tank.fuel_type} • منسلک نوزلز: {tank.nozzles?.length || 0}
+                          {tank.fuel_type} â€¢ Ù…Ù†Ø³Ù„Ú© Ù†ÙˆØ²Ù„Ø²: {tank.nozzles?.length || 0}
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
@@ -815,7 +726,7 @@ export default function SettingsPage() {
                           <button
                             onClick={() => openEditTank(tank)}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                            title="Edit Tank (ٹینک میں ترمیم)"
+                            title="Edit Tank (Ù¹ÛŒÙ†Ú© Ù…ÛŒÚº ØªØ±Ù…ÛŒÙ…)"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -856,13 +767,13 @@ export default function SettingsPage() {
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-md">
             <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider mb-4 flex items-center gap-2">
               <Gauge className="w-4 h-4 text-indigo-600" />
-              <span>نئی نوزل شامل کریں (Add Dynamic Nozzle)</span>
+              <span>Ù†Ø¦ÛŒ Ù†ÙˆØ²Ù„ Ø´Ø§Ù…Ù„ Ú©Ø±ÛŒÚº (Add Dynamic Nozzle)</span>
             </h2>
 
             <form onSubmit={handleAddNozzle} className="space-y-3.5">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  نوزل کا نام (Nozzle Name)
+                  Ù†ÙˆØ²Ù„ Ú©Ø§ Ù†Ø§Ù… (Nozzle Name)
                 </label>
                 <input
                   type="text"
@@ -876,7 +787,7 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  کون سے ٹینک سے منسلک ہو؟ (Linked Tank)
+                  Ú©ÙˆÙ† Ø³Û’ Ù¹ÛŒÙ†Ú© Ø³Û’ Ù…Ù†Ø³Ù„Ú© ÛÙˆØŸ (Linked Tank)
                 </label>
                 <select
                   value={selectedTankId}
@@ -897,7 +808,7 @@ export default function SettingsPage() {
                   disabled={addingNozzle || nozzlesList.length >= 20}
                   className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all hover:scale-102 disabled:opacity-50"
                 >
-                  {addingNozzle ? "شامل ہو رہی ہے..." : "نوزل شامل کریں (Add Nozzle)"}
+                  {addingNozzle ? "Ø´Ø§Ù…Ù„ ÛÙˆ Ø±ÛÛŒ ÛÛ’..." : "Ù†ÙˆØ²Ù„ Ø´Ø§Ù…Ù„ Ú©Ø±ÛŒÚº (Add Nozzle)"}
                 </button>
               </div>
             </form>
@@ -907,7 +818,7 @@ export default function SettingsPage() {
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-md">
             <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-slate-800">
-                فعال نوزلز لسٹ ({nozzlesList.length} Active Nozzles)
+                ÙØ¹Ø§Ù„ Ù†ÙˆØ²Ù„Ø² Ù„Ø³Ù¹ ({nozzlesList.length} Active Nozzles)
               </span>
               <span className="text-[10px] text-slate-500 font-bold">
                 Minimum 4 Required
@@ -944,7 +855,7 @@ export default function SettingsPage() {
                       <button
                         onClick={() => openEditNozzle(nz)}
                         className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                        title="Edit Nozzle (نوزل میں ترمیم)"
+                        title="Edit Nozzle (Ù†ÙˆØ²Ù„ Ù…ÛŒÚº ØªØ±Ù…ÛŒÙ…)"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -975,21 +886,21 @@ export default function SettingsPage() {
                   <Pencil className="w-5 h-5" />
                 </span>
                 <h3 className="text-lg font-black text-slate-900">
-                  ٹینک کی تفصیلات میں ترمیم (Edit Tank)
+                  Ù¹ÛŒÙ†Ú© Ú©ÛŒ ØªÙØµÛŒÙ„Ø§Øª Ù…ÛŒÚº ØªØ±Ù…ÛŒÙ… (Edit Tank)
                 </h3>
               </div>
               <button
                 onClick={() => setShowEditTankModal(false)}
                 className="text-slate-400 hover:text-slate-700 text-lg font-bold"
               >
-                ✕
+                âœ•
               </button>
             </div>
 
             <form onSubmit={handleUpdateTank} className="space-y-4 mt-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  ٹینک کا نام (Tank Name)
+                  Ù¹ÛŒÙ†Ú© Ú©Ø§ Ù†Ø§Ù… (Tank Name)
                 </label>
                 <input
                   type="text"
@@ -1002,22 +913,22 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  ایندھن کی قسم (Fuel Type)
+                  Ø§ÛŒÙ†Ø¯Ú¾Ù† Ú©ÛŒ Ù‚Ø³Ù… (Fuel Type)
                 </label>
                 <select
                   value={editTankFuelType}
                   onChange={(e) => setEditTankFuelType(e.target.value as any)}
                   className="w-full p-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 bg-white"
                 >
-                  <option value="Petrol">Super Petrol (پیٹرول)</option>
-                  <option value="Diesel">High Speed Diesel (ڈیزل)</option>
-                  <option value="HiOctane">Hi-Octane HOBC (ہائی اوکٹین)</option>
+                  <option value="Petrol">Super Petrol (Ù¾ÛŒÙ¹Ø±ÙˆÙ„)</option>
+                  <option value="Diesel">High Speed Diesel (ÚˆÛŒØ²Ù„)</option>
+                  <option value="HiOctane">Hi-Octane HOBC (ÛØ§Ø¦ÛŒ Ø§ÙˆÚ©Ù¹ÛŒÙ†)</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  ٹینک گنجائش لیٹرز (Capacity Litres)
+                  Ù¹ÛŒÙ†Ú© Ú¯Ù†Ø¬Ø§Ø¦Ø´ Ù„ÛŒÙ¹Ø±Ø² (Capacity Litres)
                 </label>
                 <input
                   type="number"
@@ -1034,13 +945,13 @@ export default function SettingsPage() {
                   onClick={() => setShowEditTankModal(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
                 >
-                  منسوخ (Cancel)
+                  Ù…Ù†Ø³ÙˆØ® (Cancel)
                 </button>
                 <button
                   type="submit"
                   className="px-6 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs shadow-md transition-all hover:scale-102"
                 >
-                  تبدیلی محفوظ کریں (Save Changes)
+                  ØªØ¨Ø¯ÛŒÙ„ÛŒ Ù…Ø­ÙÙˆØ¸ Ú©Ø±ÛŒÚº (Save Changes)
                 </button>
               </div>
             </form>
@@ -1058,21 +969,21 @@ export default function SettingsPage() {
                   <Pencil className="w-5 h-5" />
                 </span>
                 <h3 className="text-lg font-black text-slate-900">
-                  نوزل کی سیٹنگز میں ترمیم (Edit Nozzle)
+                  Ù†ÙˆØ²Ù„ Ú©ÛŒ Ø³ÛŒÙ¹Ù†Ú¯Ø² Ù…ÛŒÚº ØªØ±Ù…ÛŒÙ… (Edit Nozzle)
                 </h3>
               </div>
               <button
                 onClick={() => setShowEditNozzleModal(false)}
                 className="text-slate-400 hover:text-slate-700 text-lg font-bold"
               >
-                ✕
+                âœ•
               </button>
             </div>
 
             <form onSubmit={handleUpdateNozzle} className="space-y-4 mt-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  نوزل کا نام (Nozzle Name)
+                  Ù†ÙˆØ²Ù„ Ú©Ø§ Ù†Ø§Ù… (Nozzle Name)
                 </label>
                 <input
                   type="text"
@@ -1085,7 +996,7 @@ export default function SettingsPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  منسلک ٹینک و ایندھن (Linked Tank & Fuel)
+                  Ù…Ù†Ø³Ù„Ú© Ù¹ÛŒÙ†Ú© Ùˆ Ø§ÛŒÙ†Ø¯Ú¾Ù† (Linked Tank & Fuel)
                 </label>
                 <select
                   value={editNozzleTankId}
@@ -1099,7 +1010,7 @@ export default function SettingsPage() {
                   ))}
                 </select>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  ٹینک تبدیل کرنے سے نوزل کا ایندھن (Fuel Type) خودکار طور پر تبدیل ہو جائے گا۔
+                  Ù¹ÛŒÙ†Ú© ØªØ¨Ø¯ÛŒÙ„ Ú©Ø±Ù†Û’ Ø³Û’ Ù†ÙˆØ²Ù„ Ú©Ø§ Ø§ÛŒÙ†Ø¯Ú¾Ù† (Fuel Type) Ø®ÙˆØ¯Ú©Ø§Ø± Ø·ÙˆØ± Ù¾Ø± ØªØ¨Ø¯ÛŒÙ„ ÛÙˆ Ø¬Ø§Ø¦Û’ Ú¯Ø§Û”
                 </p>
               </div>
 
@@ -1109,13 +1020,13 @@ export default function SettingsPage() {
                   onClick={() => setShowEditNozzleModal(false)}
                   className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
                 >
-                  منسوخ (Cancel)
+                  Ù…Ù†Ø³ÙˆØ® (Cancel)
                 </button>
                 <button
                   type="submit"
                   className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition-all hover:scale-102"
                 >
-                  تبدیلی محفوظ کریں (Save Changes)
+                  ØªØ¨Ø¯ÛŒÙ„ÛŒ Ù…Ø­ÙÙˆØ¸ Ú©Ø±ÛŒÚº (Save Changes)
                 </button>
               </div>
             </form>
@@ -1125,3 +1036,5 @@ export default function SettingsPage() {
     </div>
   );
 }
+
+

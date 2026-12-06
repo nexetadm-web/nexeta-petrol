@@ -61,6 +61,11 @@ export default function PumpShiftsPage() {
     const local = getSavedRateLocal();
     return local?.hioctane_rate || 300.00;
   });
+  const [superRate, setSuperRate] = useState<number>(() => {
+    if (typeof window === "undefined") return 290.50;
+    const local = getSavedRateLocal();
+    return local?.super_rate || local?.petrol_rate || 290.50;
+  });
   const [nozzleRateInputs, setNozzleRateInputs] = useState<Record<number, string>>({});
 
   // Start Shift Modal
@@ -82,11 +87,12 @@ export default function PumpShiftsPage() {
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [closeAuditResult, setCloseAuditResult] = useState<any | null>(null);
 
-  // Helper to dynamically get rate per nozzle based on product type or custom edit
+  // Helper to dynamically get rate per nozzle based on product type
   const getProductRate = (nozzle: any): number => {
     const product = (nozzle.product || nozzle.fuel_type || "").toLowerCase();
     if (product.includes("hsd") || product.includes("diesel")) return dieselRate;
-    if (product.includes("hioctane") || product.includes("hobc") || product.includes("super")) return hioctaneRate;
+    if (product.includes("hioctane") || product.includes("hobc")) return hioctaneRate;
+    if (product.includes("super")) return superRate;
     return petrolRate;
   };
 
@@ -106,6 +112,7 @@ export default function PumpShiftsPage() {
       if (detail) {
         if (detail.petrol_rate) setPetrolRate(Number(detail.petrol_rate));
         if (detail.diesel_rate) setDieselRate(Number(detail.diesel_rate));
+        if (detail.super_rate) setSuperRate(Number(detail.super_rate));
         if (detail.hioctane_rate) setHioctaneRate(Number(detail.hioctane_rate));
       }
     };
@@ -136,12 +143,14 @@ export default function PumpShiftsPage() {
           if (ratesData.success && ratesData.rate) {
             if (ratesData.rate.petrol_rate) setPetrolRate(Number(ratesData.rate.petrol_rate));
             if (ratesData.rate.diesel_rate) setDieselRate(Number(ratesData.rate.diesel_rate));
+            if (ratesData.rate.super_rate) setSuperRate(Number(ratesData.rate.super_rate));
             if (ratesData.rate.hioctane_rate) setHioctaneRate(Number(ratesData.rate.hioctane_rate));
           }
         } catch {}
       } else if (data.rates) {
         if (data.rates.petrol_rate) setPetrolRate(Number(data.rates.petrol_rate));
         if (data.rates.diesel_rate) setDieselRate(Number(data.rates.diesel_rate));
+        if (data.rates.super_rate) setSuperRate(Number(data.rates.super_rate));
         if (data.rates.hioctane_rate) setHioctaneRate(Number(data.rates.hioctane_rate));
       }
 
@@ -330,18 +339,12 @@ export default function PumpShiftsPage() {
         </div>
       </div>
 
-      {/* Current Rates Banner */}
+      {/* Current Rates Banner (Read-Only from Daily Rates) */}
       <div className="bg-blue-50 border border-blue-200 text-blue-900 p-2.5 sm:p-3 rounded-2xl text-xs sm:text-sm font-bold flex flex-wrap items-center justify-between gap-2 shadow-xs">
         <div className="flex items-center gap-2">
           <Fuel className="w-4 h-4 text-blue-600 shrink-0" />
-          <span>Current Rates: Petrol Rs. {petrolRate.toFixed(2)} | HSD Rs. {dieselRate.toFixed(2)} {hioctaneRate > 0 ? `| Super Rs. ${hioctaneRate.toFixed(2)}` : ""} (from Dashboard)</span>
+          <span>Current Rates: Petrol Rs. {petrolRate.toFixed(2)} | HSD Rs. {dieselRate.toFixed(2)} | Super Rs. {superRate.toFixed(2)} {hioctaneRate > 0 ? `| HOBC Rs. ${hioctaneRate.toFixed(2)}` : ""} (from Daily Rates)</span>
         </div>
-        <a
-          href="/settings"
-          className="text-[11px] font-bold text-blue-700 underline hover:text-blue-900"
-        >
-          ریٹ تبدیل کریں (Change Rates)
-        </a>
       </div>
 
       {/* Messages */}
@@ -743,10 +746,9 @@ export default function PumpShiftsPage() {
                 </button>
               </div>
 
-              {/* Current Rates Badge in Shift Close Modal */}
+              {/* Current Rates Badge in Shift Close Modal (Read-Only) */}
               <div className="bg-blue-50 border border-blue-200 text-blue-900 p-2.5 rounded-xl text-xs font-bold flex items-center justify-between mb-4 shadow-2xs">
-                <span>Current Rates: Petrol Rs. {petrolRate.toFixed(2)} | HSD Rs. {dieselRate.toFixed(2)} (from Dashboard)</span>
-                <span className="text-[10px] text-blue-600 font-semibold">ریٹ نوزل کے لحاظ سے ایڈٹ بھی کر سکتے ہیں</span>
+                <span>Current Rates: Petrol Rs. {petrolRate.toFixed(2)} | HSD Rs. {dieselRate.toFixed(2)} | Super Rs. {superRate.toFixed(2)} (from Daily Rates)</span>
               </div>
 
               {errorMsg && (
@@ -760,7 +762,7 @@ export default function PumpShiftsPage() {
                 {/* 1. Nozzle Closings Inputs with Live Calculation */}
                 <div>
                   <label className="block text-xs font-black text-slate-800 uppercase mb-2">
-                    1. نوزل کلوزنگ میٹر ریڈنگز اور فیول ریٹ (Closing Readings & Rate):
+                    1. نوزل کلوزنگ میٹر ریڈنگز (Closing Readings):
                   </label>
                   <div className="space-y-3 border border-slate-200 rounded-2xl p-3 bg-slate-50">
                     {activeShift.readings?.map((r: any) => {
@@ -807,19 +809,9 @@ export default function PumpShiftsPage() {
                             </div>
                             <div className="col-span-4 sm:col-span-3">
                               <label className="block text-[10px] text-slate-500 font-bold mb-0.5 text-right">ریٹ (Rs)</label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                required
-                                value={nozzleRateInputs[r.nozzle_id] ?? appliedRate.toString()}
-                                onChange={(e) =>
-                                  setNozzleRateInputs((prev) => ({
-                                    ...prev,
-                                    [r.nozzle_id]: e.target.value,
-                                  }))
-                                }
-                                className="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold text-right bg-white text-slate-900 focus:outline-none focus:border-indigo-600"
-                              />
+                              <div className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-mono font-bold text-right bg-slate-50 text-slate-700">
+                                {appliedRate.toFixed(2)}
+                              </div>
                             </div>
                           </div>
 
