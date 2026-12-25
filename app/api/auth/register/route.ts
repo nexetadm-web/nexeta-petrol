@@ -40,6 +40,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (password.length < 8) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "پاس ورڈ کم از کم 8 حروف یا ہندسوں کا ہونا ضروری ہے۔",
+        },
+        { status: 400 }
+      );
+    }
+
     // Ensure core tables exist before querying (fail-safe for fresh deployment)
     try {
       await tursoClient.execute(`

@@ -138,6 +138,28 @@ export default function StationDashboard() {
 
   useEffect(() => {
     fetchDashboardData();
+
+    const handleLiveRefresh = () => {
+      fetchDashboardData();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") fetchDashboardData();
+    };
+    window.addEventListener("nexeta_data_updated", handleLiveRefresh);
+    window.addEventListener("nexeta_rates_updated", handleLiveRefresh);
+    window.addEventListener("focus", handleLiveRefresh);
+    window.addEventListener("storage", handleLiveRefresh);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    const interval = setInterval(fetchDashboardData, 30000);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("nexeta_data_updated", handleLiveRefresh);
+      window.removeEventListener("nexeta_rates_updated", handleLiveRefresh);
+      window.removeEventListener("focus", handleLiveRefresh);
+      window.removeEventListener("storage", handleLiveRefresh);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
   }, []);
 
   const lowStockTanks = tanks.filter((t) => {
@@ -158,14 +180,14 @@ export default function StationDashboard() {
           <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
             <Eye className="w-5 h-5 text-amber-300 animate-pulse" />
             <span>
-              سوپر ایڈمن ویو موڈ: آپ فی الحال <strong>{stationName} ({city})</strong> کا ڈیش بورڈ دیکھ رہے ہیں۔
+              سپر ایڈمن ویو موڈ: آپ فی الحال <strong>{stationName} ({city})</strong> کا ڈیش بورڈ دیکھ رہے ہیں۔
             </span>
           </div>
           <Link
             href="/super-admin/dashboard"
             className="px-3.5 py-1.5 rounded-xl bg-white text-purple-900 font-extrabold text-xs shadow-sm hover:bg-amber-300 transition-all"
           >
-            ← سوپر ایڈمن پورٹل پر واپس جائیں
+            ← سپر ایڈمن پورٹل پر واپس جائیں
           </Link>
         </div>
       )}

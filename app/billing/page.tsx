@@ -146,12 +146,23 @@ export default function BillingPage() {
             <span>فیس منتقلی کے اکاؤنٹ تفصیلات (Payment Accounts)</span>
           </span>
           <p className="text-xs text-slate-500 mt-1">
-            طے شدہ ماہانہ فیس نیچے دیے گئے اکاؤنٹ میں جمع کروا کر رسید واٹس ایپ پر شیئر کریں۔
+            ماہانہ فیس (Rs. 3,000 / ماہانہ) نیچے دیے گئے کسی بھی اکاؤنٹ میں جمع کروا کر رسید واٹس ایپ پر شیئر کریں۔
           </p>
         </div>
 
         {/* Payment Methods */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* EasyPaisa */}
+          <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+            <div className="text-xs font-bold text-emerald-800 uppercase">Easypaisa</div>
+            <div className="text-lg font-black text-slate-900 font-mono mt-1 select-all">
+              03400072030
+            </div>
+            <div className="text-xs text-slate-600 mt-0.5">
+              عنوان: <strong>M Naveed Ul Hassan</strong>
+            </div>
+          </div>
+
           {/* JazzCash */}
           <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
             <div className="text-xs font-bold text-amber-800 uppercase">JazzCash</div>
@@ -159,29 +170,18 @@ export default function BillingPage() {
               03027694161
             </div>
             <div className="text-xs text-slate-600 mt-0.5">
-              عنوان: <strong>Muhammad Naveed</strong>
-            </div>
-          </div>
-
-          {/* EasyPaisa */}
-          <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-            <div className="text-xs font-bold text-emerald-800 uppercase">EasyPaisa</div>
-            <div className="text-lg font-black text-slate-900 font-mono mt-1 select-all">
-              03400072030
-            </div>
-            <div className="text-xs text-slate-600 mt-0.5">
-              عنوان: <strong>Muhammad Naveed</strong>
+              عنوان: <strong>M Naveed Ul Hasan</strong>
             </div>
           </div>
 
           {/* Bank Transfer */}
           <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 sm:col-span-2">
-            <div className="text-xs font-bold text-indigo-800 uppercase">Bank Transfer (بینک اکاؤنٹ)</div>
-            <div className="text-sm font-bold text-slate-900 mt-1 select-all">
-              Meezan Bank | A/C: 12530105129853
+            <div className="text-xs font-bold text-indigo-800 uppercase">Meezan Bank (بینک اکاؤنٹ)</div>
+            <div className="text-sm font-bold text-slate-900 mt-1 select-all font-mono">
+              12530105129853
             </div>
             <div className="text-xs text-slate-600 mt-0.5">
-              Account Title: <strong>Muhammad Naveed</strong>
+              Account Title: <strong>M Naveed Ul Hassan</strong>
             </div>
           </div>
         </div>

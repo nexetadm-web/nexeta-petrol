@@ -79,7 +79,7 @@ export default function SuperAdminPumpTanksViewPage() {
             <span className="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-mono">Read-Only</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            سپرہ ایڈمن ویو: پٹرول پمپ کے تمام ٹینکس اور ان کے کسٹم ڈِپ چارٹس کا مکمل معائنہ
+            سپر ایڈمن ویو: پٹرول پمپ کے تمام ٹینکس اور ان کے کسٹم ڈِپ چارٹس کا مکمل معائنہ
           </p>
         </div>
 

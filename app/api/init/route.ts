@@ -608,16 +608,19 @@ export async function GET() {
         });
       }
 
-      // Super Admin Seed
-      const superAdminCountRes = await tursoClient.execute("SELECT count(*) as count FROM super_admins WHERE email = 'admin@nexetapetrol.com'");
-      const superAdminCount = (superAdminCountRes.rows[0]?.count as number) || 0;
-      if (superAdminCount === 0) {
-        const adminPassHash = await hashPassword("admin123456");
-        await tursoClient.execute({
-          sql: `INSERT OR IGNORE INTO super_admins (id, email, password_hash, name, created_at)
-                VALUES (1, 'admin@nexetapetrol.com', ?, 'Naveed Bhatti (Super Admin)', datetime('now'));`,
-          args: [adminPassHash]
-        });
+      // Super Admin Seed (only if SUPER_ADMIN_MASTER_PASSWORD is configured in environment)
+      const envAdminPass = process.env.SUPER_ADMIN_MASTER_PASSWORD;
+      if (envAdminPass && envAdminPass.length >= 12) {
+        const superAdminCountRes = await tursoClient.execute("SELECT count(*) as count FROM super_admins WHERE email = 'admin@nexetapetrol.com'");
+        const superAdminCount = (superAdminCountRes.rows[0]?.count as number) || 0;
+        if (superAdminCount === 0) {
+          const adminPassHash = await hashPassword(envAdminPass);
+          await tursoClient.execute({
+            sql: `INSERT OR IGNORE INTO super_admins (id, email, password_hash, name, created_at)
+                  VALUES (1, 'admin@nexetapetrol.com', ?, 'Naveed Bhatti (Super Admin)', datetime('now'));`,
+            args: [adminPassHash]
+          });
+        }
       }
     } catch (e) {
       console.error("Auth seeding error:", e);

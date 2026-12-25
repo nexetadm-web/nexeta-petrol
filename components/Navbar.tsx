@@ -126,7 +126,7 @@ export function Navbar({ onMobileMenuToggle, mobileMenuOpen }: NavbarProps) {
                   )}
                 </div>
                 <p className="text-[11px] text-indigo-100 font-medium hidden sm:block">
-                  {session?.city ? `${session.city} Station` : "باکمال پیٹرول پمپ مینیجر"} • Multi-Tenant SaaS
+                  {session?.city ? `${session.city} Station` : "جدید پیٹرول پمپ مینیجر"} • Multi-Tenant SaaS
                 </p>
               </div>
             </Link>

@@ -221,6 +221,7 @@ export async function POST(request: Request) {
           .update(tanks)
           .set({
             current_stock: sql`MAX(0, ${tanks.current_stock} - ${deltaLitres})`,
+            current_stock_liters: sql`MAX(0, COALESCE(${tanks.current_stock_liters}, ${tanks.current_stock}) - ${deltaLitres})`,
           })
           .where(and(eq(tanks.id, nz.tankId), eq(tanks.pump_id, pumpId)));
       }
@@ -244,8 +245,29 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ success: false, error: "Reading ID is required" }, { status: 400 });
     }
 
+    const existing = await db
+      .select({
+        id: dailyReadings.id,
+        litres_sold: dailyReadings.litres_sold,
+        tankId: nozzles.tank_id,
+      })
+      .from(dailyReadings)
+      .leftJoin(nozzles, eq(dailyReadings.nozzle_id, nozzles.id))
+      .where(and(eq(dailyReadings.id, Number(id)), eq(dailyReadings.pump_id, pumpId)));
+
     await db.delete(dailyReadings).where(and(eq(dailyReadings.id, Number(id)), eq(dailyReadings.pump_id, pumpId)));
-    return NextResponse.json({ success: true, message: "ریڈنگ کامیابی سے ڈیلیٹ ہو گئی" });
+
+    if (existing.length > 0 && existing[0].tankId && existing[0].litres_sold) {
+      const restoreLitres = existing[0].litres_sold;
+      await db
+        .update(tanks)
+        .set({
+          current_stock: sql`${tanks.current_stock} + ${restoreLitres}`,
+          current_stock_liters: sql`COALESCE(${tanks.current_stock_liters}, ${tanks.current_stock}) + ${restoreLitres}`,
+        })
+        .where(and(eq(tanks.id, existing[0].tankId), eq(tanks.pump_id, pumpId)));
+    }
+    return NextResponse.json({ success: true, message: "ریڈنگ کامیابی سے ڈیلیٹ ہو گئی اور ٹینک اسٹاک بحال ہو گیا" });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

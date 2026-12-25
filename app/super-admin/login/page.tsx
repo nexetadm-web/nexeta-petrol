@@ -7,8 +7,8 @@ import { ShieldCheck, Mail, Lock, ArrowRight, AlertCircle, Sparkles } from "luci
 
 export default function SuperAdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@nexetapetrol.com");
-  const [password, setPassword] = useState("admin123456");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,7 +44,7 @@ export default function SuperAdminLoginPage() {
           <ShieldCheck className="w-8 h-8 text-white" />
         </div>
         <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-          سپرہ ایڈمن پورٹل
+          سپر ایڈمن پورٹل
         </h2>
         <p className="mt-1 text-sm text-slate-400">
           Nexeta Petrol SaaS Platform Master Control
@@ -70,6 +70,8 @@ export default function SuperAdminLoginPage() {
                 <input
                   type="email"
                   required
+                  autoComplete="off"
+                  placeholder="admin@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
@@ -86,6 +88,8 @@ export default function SuperAdminLoginPage() {
                 <input
                   type="password"
                   required
+                  autoComplete="new-password"
+                  placeholder="••••••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"

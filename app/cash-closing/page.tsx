@@ -281,7 +281,7 @@ export default function CashClosingPage() {
               </div>
               <div>
                 <span className="text-[11px] font-black uppercase tracking-wider text-rose-800 block">
-                  آج کا خرچہ (Kharcha)
+                  آج کے پمپ اخراجات (Expenses)
                 </span>
                 <span className="text-xs text-rose-900/70 font-semibold">Expenses Deducted</span>
               </div>

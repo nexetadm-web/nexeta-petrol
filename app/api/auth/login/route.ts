@@ -88,7 +88,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          error: "یہ پٹرول پمپ اکاؤنٹ سوپر ایڈمن کی طرف سے عارضی طور پر بند (PAUSED) ہے۔ بحالی کے لیے سوپر ایڈمن سے رابطہ کریں۔",
+          error: "یہ پٹرول پمپ اکاؤنٹ سپر ایڈمن کی طرف سے عارضی طور پر بند (PAUSED) ہے۔ بحالی کے لیے سپر ایڈمن سے رابطہ کریں۔",
         },
         { status: 403 }
       );

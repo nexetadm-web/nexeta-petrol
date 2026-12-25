@@ -28,8 +28,8 @@ export default function RegisterPage() {
     email: "",
     password: "",
     city: "Lahore",
-    cnic: "",
   });
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +41,16 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (!acceptedTerms) {
+      setError("براہ کرم شرائط و ضوابط اور پرائیویسی پالیسی سے اتفاق کریں۔");
+      return;
+    }
+
+    if (formData.password.length < 8) {
+      setError("پاس ورڈ کم از کم 8 حروف یا ہندسوں کا ہونا ضروری ہے۔");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -53,7 +63,6 @@ export default function RegisterPage() {
         email: formData.email,
         password: formData.password,
         city: formData.city,
-        cnic: formData.cnic,
       };
 
       const res = await fetch("/api/auth/register", {
@@ -194,41 +203,22 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            {/* Phone & CNIC */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  موبائل / واٹس ایپ نمبر (Phone) *
-                </label>
-                <div className="relative">
-                  <Phone className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    name="phone"
-                    required
-                    placeholder="0300-1234567"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 text-sm font-medium font-mono"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  شناختی کارڈ (CNIC اختیاری)
-                </label>
-                <div className="relative">
-                  <CreditCard className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    name="cnic"
-                    placeholder="35201-XXXXXXX-X"
-                    value={formData.cnic}
-                    onChange={handleChange}
-                    className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 text-sm font-medium font-mono"
-                  />
-                </div>
+            {/* Phone */}
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                موبائل / واٹس ایپ نمبر (Phone) *
+              </label>
+              <div className="relative">
+                <Phone className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  name="phone"
+                  required
+                  placeholder="0300-1234567"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 text-sm font-medium font-mono"
+                />
               </div>
             </div>
 
@@ -262,8 +252,8 @@ export default function RegisterPage() {
                     type="password"
                     name="password"
                     required
-                    minLength={6}
-                    placeholder="کم از کم 6 ہندسے"
+                    minLength={8}
+                    placeholder="کم از کم 8 حروف یا ہندسے"
                     value={formData.password}
                     onChange={handleChange}
                     className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 text-sm font-medium"
@@ -272,14 +262,41 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            {/* Trial Feature Highlights */}
-            <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 flex items-center justify-between text-xs text-indigo-900">
-              <span className="flex items-center gap-1.5 font-bold">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                14 دن مفت ٹرائل شامل ہے
-              </span>
-              <span className="text-slate-500">بعد میں صرف Rs. 3,000 / ماہانہ</span>
+            {/* Trial Feature Highlights & Post-Trial Explanation */}
+            <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 space-y-1.5 text-xs text-indigo-900">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="flex items-center gap-1.5 font-bold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  14 دن مفت ٹرائل شامل ہے
+                </span>
+                <span className="text-slate-600 font-semibold">بعد میں صرف Rs. 3,000 / ماہانہ</span>
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                14 دن کا ٹرائل ختم ہونے پر کوئی خودکار کٹوتی نہیں ہوگی۔ سروس جاری رکھنے کے لیے آپ Easypaisa، JazzCash یا بینک کے ذریعے Rs. 3,000 ماہانہ ادا کر کے اکاؤنٹ ری نیو کروا سکتے ہیں — آپ کا تمام ڈیٹا محفوظ رہے گا۔
+              </p>
             </div>
+
+            {/* Terms & Privacy Consent */}
+            <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                required
+                className="mt-0.5 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span>
+                میں{" "}
+                <Link href="/terms" target="_blank" className="text-indigo-600 font-bold hover:underline">
+                  شرائط و ضوابط (Terms)
+                </Link>{" "}
+                اور{" "}
+                <Link href="/privacy" target="_blank" className="text-indigo-600 font-bold hover:underline">
+                  پرائیویسی پالیسی (Privacy Policy)
+                </Link>{" "}
+                سے متفق ہوں۔
+              </span>
+            </label>
 
             {/* Submit Button */}
             <button

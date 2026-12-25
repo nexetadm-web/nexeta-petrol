@@ -17,6 +17,7 @@ import { eq, desc, and } from "drizzle-orm";
 import { getTodayDatePK, formatDate, toStandardYMD } from "@/lib/formatters";
 import { getCurrentPumpId } from "@/lib/auth";
 import { getRatesForDate } from "@/lib/rates";
+import { calculateFuelProfitFromSource, normalizeFuelCategory } from "@/lib/calculations/pump-metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -67,8 +68,9 @@ export async function GET(request: Request) {
       const amt = r.amount || 0;
       todayFuelSaleRs += amt;
 
-      if (r.fuelType === "Diesel") dieselLitres += ltr;
-      else if (r.fuelType === "HiOctane") hioctaneLitres += ltr;
+      const cat = normalizeFuelCategory(r.fuelType);
+      if (cat === "Diesel") dieselLitres += ltr;
+      else if (cat === "HiOctane") hioctaneLitres += ltr;
       else petrolLitres += ltr;
     }
 
@@ -103,32 +105,17 @@ export async function GET(request: Request) {
     );
     const todayExpenseRs = todayExpenses.reduce((acc, e) => acc + (e.amount || 0), 0);
 
-    // 7. Calculate Precise Fuel Profit
+    // 7. Calculate Precise Fuel Profit from source purchase & selling rates (no hardcoded margins)
     const purchases = await db
       .select()
       .from(fuelPurchases)
       .where(eq(fuelPurchases.pump_id, pumpId))
       .orderBy(desc(fuelPurchases.id));
-    const latestPetrolPurchase = purchases.find((p) => p.fuel_type === "Petrol");
-    const latestDieselPurchase = purchases.find((p) => p.fuel_type === "Diesel");
-    const latestHiOctanePurchase = purchases.find((p) => p.fuel_type === "HiOctane");
 
-    const petrolMargin = (todayRate && latestPetrolPurchase && todayRate.petrol_rate > latestPetrolPurchase.rate)
-      ? (todayRate.petrol_rate - latestPetrolPurchase.rate)
-      : 10.50;
-
-    const dieselMargin = (todayRate && latestDieselPurchase && todayRate.diesel_rate > latestDieselPurchase.rate)
-      ? (todayRate.diesel_rate - latestDieselPurchase.rate)
-      : 10.50;
-
-    const hioctaneMargin = (todayRate && latestHiOctanePurchase && todayRate.hioctane_rate > latestHiOctanePurchase.rate)
-      ? (todayRate.hioctane_rate - latestHiOctanePurchase.rate)
-      : 14.00;
-
-    const estimatedFuelProfit = Math.round(
-      petrolLitres * petrolMargin +
-      dieselLitres * dieselMargin +
-      hioctaneLitres * hioctaneMargin
+    const estimatedFuelProfit = calculateFuelProfitFromSource(
+      { petrolLitres, dieselLitres, hioctaneLitres },
+      todayRate,
+      purchases
     );
 
     // 8. Net Profit = Fuel Profit + Product Profit - Expenses

@@ -53,12 +53,13 @@ export async function POST(request: Request) {
       })
       .returning();
 
-    // Auto update Tank current_stock for this pump
+    // Auto update Tank current_stock and current_stock_liters for this pump
     if (tank_id) {
       await db
         .update(tanks)
         .set({
           current_stock: sql`${tanks.current_stock} + ${nQty}`,
+          current_stock_liters: sql`COALESCE(${tanks.current_stock_liters}, ${tanks.current_stock}) + ${nQty}`,
         })
         .where(and(eq(tanks.id, Number(tank_id)), eq(tanks.pump_id, pumpId)));
     } else {
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
           .update(tanks)
           .set({
             current_stock: sql`${tanks.current_stock} + ${nQty}`,
+            current_stock_liters: sql`COALESCE(${tanks.current_stock_liters}, ${tanks.current_stock}) + ${nQty}`,
           })
           .where(and(eq(tanks.id, matchingTanks[0].id), eq(tanks.pump_id, pumpId)));
       }

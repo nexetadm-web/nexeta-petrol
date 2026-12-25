@@ -21,7 +21,7 @@ import { downloadDailyAuditPDF, downloadMonthlyAuditPDF } from "@/lib/pdf-genera
 export default function ReportsPage() {
   const [reportType, setReportType] = useState<"daily" | "monthly">("daily");
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDatePK());
-  const [selectedMonth, setSelectedMonth] = useState<string>("2026-10");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
   const [loading, setLoading] = useState<boolean>(true);
   const [data, setData] = useState<any>(null);
   const [errorMsg, setErrorMsg] = useState<string>("");
@@ -50,6 +50,18 @@ export default function ReportsPage() {
 
   useEffect(() => {
     fetchReport();
+
+    const handleLiveRefresh = () => {
+      fetchReport();
+    };
+    window.addEventListener("nexeta_data_updated", handleLiveRefresh);
+    window.addEventListener("nexeta_rates_updated", handleLiveRefresh);
+    window.addEventListener("focus", handleLiveRefresh);
+    return () => {
+      window.removeEventListener("nexeta_data_updated", handleLiveRefresh);
+      window.removeEventListener("nexeta_rates_updated", handleLiveRefresh);
+      window.removeEventListener("focus", handleLiveRefresh);
+    };
   }, [reportType, selectedDate, selectedMonth]);
 
   const handleDownloadPDF = () => {

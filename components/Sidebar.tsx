@@ -149,8 +149,8 @@ const NAV_ITEMS = [
     iconColor: "text-rose-600",
   },
   {
-    name: "Kharcha",
-    urdu: "روزانہ خرچہ جات (پمپ اخراجات)",
+    name: "Expenses",
+    urdu: "روزانہ پمپ اخراجات",
     href: "/dashboard/expenses",
     icon: Receipt,
     iconColor: "text-rose-600",

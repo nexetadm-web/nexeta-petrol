@@ -171,6 +171,10 @@ export default function DailyReadingsPage() {
       setSuccessMessage(data.message || "تمام نوزل ریڈنگز کامیابی سے محفوظ ہو گئیں!");
       setTimeout(() => setSuccessMessage(""), 5000);
       fetchReadings(selectedDate);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("nexeta_data_updated"));
+        localStorage.setItem("nexeta_last_update", String(Date.now()));
+      }
     } catch (err: any) {
       setErrorMessage(err.message || "Error saving readings");
     } finally {

@@ -13,8 +13,10 @@ import {
   tanks, 
   fuelRates 
 } from "@/lib/schema";
-import { eq, and, desc } from "drizzle-orm";
-import { getTodayDatePK } from "@/lib/formatters";
+import { eq, desc } from "drizzle-orm";
+import { getTodayDatePK, formatDate, toStandardYMD } from "@/lib/formatters";
+import { getRatesForDate } from "@/lib/rates";
+import { calculateFuelProfitFromSource, normalizeFuelCategory } from "@/lib/calculations/pump-metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -29,16 +31,22 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const date = searchParams.get("date") || getTodayDatePK();
+    const dateParam = searchParams.get("date");
+    const date = dateParam ? formatDate(dateParam) : getTodayDatePK();
+    const ymdDate = toStandardYMD(date);
+    const matchesDate = (d?: string | null) => d === date || d === ymdDate;
 
     // 1. Pump Info
     const pumpRows = await db.select().from(pumps).where(eq(pumps.id, pumpId)).limit(1);
     const pumpInfo = pumpRows[0] || { pump_name: "Nexeta Petrol", city: "Lahore" };
 
+    const rate = await getRatesForDate(pumpId, date);
+
     // 2. Daily Fuel Readings on this date
-    const readings = await db
+    const allReadings = await db
       .select({
         id: dailyReadings.id,
+        date: dailyReadings.date,
         litresSold: dailyReadings.litres_sold,
         rate: dailyReadings.rate,
         amount: dailyReadings.amount,
@@ -47,10 +55,15 @@ export async function GET(
       .from(dailyReadings)
       .leftJoin(nozzles, eq(dailyReadings.nozzle_id, nozzles.id))
       .leftJoin(tanks, eq(nozzles.tank_id, tanks.id))
-      .where(and(eq(dailyReadings.pump_id, pumpId), eq(dailyReadings.date, date)));
+      .where(eq(dailyReadings.pump_id, pumpId));
+
+    const readings = allReadings.filter((r) => matchesDate(r.date));
 
     let totalFuelLitres = 0;
     let totalSaleIncome = 0;
+    let petrolLitres = 0;
+    let dieselLitres = 0;
+    let hioctaneLitres = 0;
     const fuelBreakdown: Record<string, { litres: number; amount: number }> = {
       Petrol: { litres: 0, amount: 0 },
       Diesel: { litres: 0, amount: 0 },
@@ -62,6 +75,11 @@ export async function GET(
       const amt = r.amount || 0;
       totalFuelLitres += l;
       totalSaleIncome += amt;
+      const cat = normalizeFuelCategory(r.fuelType);
+      if (cat === "Diesel") dieselLitres += l;
+      else if (cat === "HiOctane") hioctaneLitres += l;
+      else petrolLitres += l;
+
       const fType = r.fuelType || "Petrol";
       if (!fuelBreakdown[fType]) fuelBreakdown[fType] = { litres: 0, amount: 0 };
       fuelBreakdown[fType].litres += l;
@@ -69,17 +87,34 @@ export async function GET(
     });
 
     // 3. Shifts on this date (Morning vs Evening vs Night)
-    const dayShifts = await db
+    const allShifts = await db
       .select()
       .from(shifts)
-      .where(and(eq(shifts.pump_id, pumpId), eq(shifts.date, date)))
+      .where(eq(shifts.pump_id, pumpId))
       .orderBy(shifts.id);
+    const dayShifts = allShifts.filter((s) => matchesDate(s.date));
 
-    // If dayShifts exist, calculate per-shift sales and estimated profit
+    // 4. Fuel Purchases (all for margin calculation, and today's for tanker purchase cost)
+    const allPurchases = await db
+      .select()
+      .from(fuelPurchases)
+      .where(eq(fuelPurchases.pump_id, pumpId))
+      .orderBy(desc(fuelPurchases.id));
+
+    const purchases = allPurchases.filter((p) => matchesDate(p.date));
+    const actualPurchaseCost = purchases.reduce((sum, p) => sum + (p.total_cost || 0), 0);
+
+    const dealerFuelMargin = calculateFuelProfitFromSource(
+      { petrolLitres, dieselLitres, hioctaneLitres },
+      rate,
+      allPurchases
+    );
+    const avgMarginPerLitre = totalFuelLitres > 0 ? dealerFuelMargin / totalFuelLitres : 0;
+
     const shiftBreakdown = dayShifts.map((s) => {
       const sLitres = s.total_sale_liters || 0;
       const sIncome = s.total_income || 0;
-      const sProfit = Math.round(sLitres * 9.87 * 100) / 100;
+      const sProfit = Math.round(sLitres * avgMarginPerLitre * 100) / 100;
       return {
         shiftId: s.id,
         shiftName: s.shift_name,
@@ -94,43 +129,23 @@ export async function GET(
       };
     });
 
-    // 4. Fuel Purchases on that date
-    const purchases = await db
-      .select()
-      .from(fuelPurchases)
-      .where(and(eq(fuelPurchases.pump_id, pumpId), eq(fuelPurchases.date, date)));
-
-    const actualPurchaseCost = purchases.reduce((sum, p) => sum + (p.total_cost || 0), 0);
-    const actualPurchaseLitres = purchases.reduce((sum, p) => sum + (p.qty || 0), 0);
-
-    // Fuel COGS: If tanker purchased today, we record actualPurchaseCost;
-    // Standard dealership profit margin in Pakistan is Rs. 9.87 per Litre
-    const dealerFuelMargin = Math.round(totalFuelLitres * 9.87 * 100) / 100;
     const estimatedCOGS = Math.max(0, Math.round((totalSaleIncome - dealerFuelMargin) * 100) / 100);
     const purchaseCostApplied = actualPurchaseCost > 0 ? actualPurchaseCost : estimatedCOGS;
 
     // 5. Total Expenses on that date
-    const expenseRows = await db
-      .select()
-      .from(expenses)
-      .where(and(eq(expenses.pump_id, pumpId), eq(expenses.date, date)));
-
+    const allExpenses = await db.select().from(expenses).where(eq(expenses.pump_id, pumpId));
+    const expenseRows = allExpenses.filter((e) => matchesDate(e.date));
     const totalExpenses = expenseRows.reduce((sum, e) => sum + (e.amount || 0), 0);
 
     // 6. Product Sales (Mobil Oil, etc.)
-    const pSales = await db
-      .select()
-      .from(productSales)
-      .where(and(eq(productSales.pump_id, pumpId), eq(productSales.date, date)));
-
+    const allPSales = await db.select().from(productSales).where(eq(productSales.pump_id, pumpId));
+    const pSales = allPSales.filter((p) => matchesDate(p.date));
     const productSalesTotal = pSales.reduce((sum, p) => sum + (p.total || 0), 0);
     const productProfitTotal = pSales.reduce((sum, p) => sum + (p.profit || 0), 0);
 
     // 7. Cash Loans Repayments paid on that date
-    const loanTxRows = await db
-      .select()
-      .from(cashLoanTransactions)
-      .where(and(eq(cashLoanTransactions.pump_id, pumpId), eq(cashLoanTransactions.date, date)));
+    const allLoanTx = await db.select().from(cashLoanTransactions).where(eq(cashLoanTransactions.pump_id, pumpId));
+    const loanTxRows = allLoanTx.filter((t) => matchesDate(t.date));
 
     const loansPaidOut = loanTxRows
       .filter((t) => t.type === "pay")

@@ -27,7 +27,7 @@ export default function LoginPage() {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       if (params.get("error") === "paused") {
-        setError("یہ پٹرول پمپ اکاؤنٹ سوپر ایڈمن کی طرف سے عارضی طور پر بند (PAUSED) ہے۔ بحالی کے لیے سوپر ایڈمن سے رابطہ کریں۔");
+        setError("یہ پٹرول پمپ اکاؤنٹ سپر ایڈمن کی طرف سے عارضی طور پر بند (PAUSED) ہے۔ بحالی کے لیے سپر ایڈمن سے رابطہ کریں۔");
       }
     }
   }, []);
@@ -184,6 +184,9 @@ export default function LoginPage() {
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                   پاس ورڈ (Password)
                 </label>
+                <Link href="/forgot-password" className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline">
+                  پاس ورڈ بھول گئے؟
+                </Link>
               </div>
               <div className="relative">
                 <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -224,13 +227,16 @@ export default function LoginPage() {
                 14 دن کا مفت اکاؤنٹ بنائیں
               </Link>
             </p>
-            <div>
-              <Link 
-                href="/super-admin/login" 
-                className="text-xs text-slate-400 hover:text-indigo-600 font-semibold transition-colors"
-              >
-                Super Admin Portal • سپرہ ایڈمن پورٹل
-              </Link>
+            <a
+              href="https://wa.me/923400072030"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition-colors"
+            >
+              <span>واٹس ایپ سپورٹ: 03400072030</span>
+            </a>
+            <div className="pt-2 text-[11px] text-slate-400 font-medium">
+              Developed by Naveed Bhatti 03400072030
             </div>
           </div>
         </div>

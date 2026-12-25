@@ -1,20 +1,21 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { 
-  dailyReadings, 
-  dailyRates, 
-  nozzles, 
-  tanks, 
-  productSales, 
-  products, 
-  creditSales, 
-  creditCustomers, 
-  expenses 
+import {
+  dailyReadings,
+  nozzles,
+  tanks,
+  productSales,
+  products,
+  creditSales,
+  creditCustomers,
+  expenses,
+  fuelPurchases,
 } from "@/lib/schema";
-import { eq, like, and } from "drizzle-orm";
-import { getTodayDateString } from "@/lib/formatters";
+import { eq, desc } from "drizzle-orm";
+import { getTodayDatePK, formatDate, toStandardYMD } from "@/lib/formatters";
 import { getCurrentPumpId } from "@/lib/auth";
 import { getRatesForDate } from "@/lib/rates";
+import { calculateFuelProfitFromSource, normalizeFuelCategory } from "@/lib/calculations/pump-metrics";
 
 export const dynamic = "force-dynamic";
 
@@ -22,132 +23,138 @@ export async function GET(request: Request) {
   try {
     const pumpId = await getCurrentPumpId(request);
     const { searchParams } = new URL(request.url);
-    const date = searchParams.get("date") || getTodayDateString();
-    const month = searchParams.get("month"); // e.g. "2026-10"
+    const dateParam = searchParams.get("date");
+    const pkDate = dateParam ? formatDate(dateParam) : getTodayDatePK();
+    const ymdDate = toStandardYMD(pkDate);
+    const month = searchParams.get("month"); // e.g. "2026-12"
+
+    const purchases = await db
+      .select()
+      .from(fuelPurchases)
+      .where(eq(fuelPurchases.pump_id, pumpId))
+      .orderBy(desc(fuelPurchases.id));
 
     // If month is requested, compile monthly report for this pump
     if (month) {
-      const monthPattern = `${month}-%`;
+      const [allReadings, allProducts, allExpenses, allCredits] = await Promise.all([
+        db
+          .select({
+            date: dailyReadings.date,
+            litresSold: dailyReadings.litres_sold,
+            amount: dailyReadings.amount,
+            fuelType: tanks.fuel_type,
+          })
+          .from(dailyReadings)
+          .leftJoin(nozzles, eq(dailyReadings.nozzle_id, nozzles.id))
+          .leftJoin(tanks, eq(nozzles.tank_id, tanks.id))
+          .where(eq(dailyReadings.pump_id, pumpId)),
+        db
+          .select({
+            date: productSales.date,
+            total: productSales.total,
+            profit: productSales.profit,
+          })
+          .from(productSales)
+          .where(eq(productSales.pump_id, pumpId)),
+        db
+          .select({
+            date: expenses.date,
+            amount: expenses.amount,
+          })
+          .from(expenses)
+          .where(eq(expenses.pump_id, pumpId)),
+        db
+          .select({
+            date: creditSales.date,
+            total: creditSales.total,
+            isPayment: creditSales.is_payment,
+          })
+          .from(creditSales)
+          .where(eq(creditSales.pump_id, pumpId)),
+      ]);
 
-      const mReadings = await db
-        .select({
-          date: dailyReadings.date,
-          litresSold: dailyReadings.litres_sold,
-          amount: dailyReadings.amount,
-        })
-        .from(dailyReadings)
-        .where(and(like(dailyReadings.date, monthPattern), eq(dailyReadings.pump_id, pumpId)));
+      const mReadings = allReadings.filter((r) => toStandardYMD(r.date).startsWith(month));
+      const mProducts = allProducts.filter((p) => toStandardYMD(p.date).startsWith(month));
+      const mExpenses = allExpenses.filter((e) => toStandardYMD(e.date).startsWith(month));
+      const mCredits = allCredits.filter((c) => toStandardYMD(c.date).startsWith(month));
 
-      const mProducts = await db
-        .select({
-          date: productSales.date,
-          total: productSales.total,
-          profit: productSales.profit,
-        })
-        .from(productSales)
-        .where(and(like(productSales.date, monthPattern), eq(productSales.pump_id, pumpId)));
-
-      const mExpenses = await db
-        .select({
-          date: expenses.date,
-          amount: expenses.amount,
-        })
-        .from(expenses)
-        .where(and(like(expenses.date, monthPattern), eq(expenses.pump_id, pumpId)));
-
-      const mCredits = await db
-        .select({
-          date: creditSales.date,
-          total: creditSales.total,
-          isPayment: creditSales.is_payment,
-        })
-        .from(creditSales)
-        .where(and(like(creditSales.date, monthPattern), eq(creditSales.pump_id, pumpId)));
-
-      // Group by day
       const dailyMap = new Map<string, any>();
 
+      const getOrCreateDay = (rawDate: string) => {
+        const normDate = formatDate(rawDate);
+        if (!dailyMap.has(normDate)) {
+          dailyMap.set(normDate, {
+            date: normDate,
+            fuelLitres: 0,
+            petrolLitres: 0,
+            dieselLitres: 0,
+            hioctaneLitres: 0,
+            fuelAmount: 0,
+            productAmount: 0,
+            productProfit: 0,
+            expenseAmount: 0,
+            creditGiven: 0,
+            cashReceived: 0,
+          });
+        }
+        return dailyMap.get(normDate);
+      };
+
       for (const r of mReadings) {
-        const d = r.date;
-        const curr = dailyMap.get(d) || {
-          date: d,
-          fuelLitres: 0,
-          fuelAmount: 0,
-          productAmount: 0,
-          productProfit: 0,
-          expenseAmount: 0,
-          creditGiven: 0,
-          cashReceived: 0,
-        };
-        curr.fuelLitres += r.litresSold || 0;
+        const curr = getOrCreateDay(r.date);
+        const ltr = r.litresSold || 0;
+        curr.fuelLitres += ltr;
         curr.fuelAmount += r.amount || 0;
-        dailyMap.set(d, curr);
+        const cat = normalizeFuelCategory(r.fuelType);
+        if (cat === "Diesel") curr.dieselLitres += ltr;
+        else if (cat === "HiOctane") curr.hioctaneLitres += ltr;
+        else curr.petrolLitres += ltr;
       }
 
       for (const p of mProducts) {
-        const d = p.date;
-        const curr = dailyMap.get(d) || {
-          date: d,
-          fuelLitres: 0,
-          fuelAmount: 0,
-          productAmount: 0,
-          productProfit: 0,
-          expenseAmount: 0,
-          creditGiven: 0,
-          cashReceived: 0,
-        };
+        const curr = getOrCreateDay(p.date);
         curr.productAmount += p.total || 0;
         curr.productProfit += p.profit || 0;
-        dailyMap.set(d, curr);
       }
 
       for (const e of mExpenses) {
-        const d = e.date;
-        const curr = dailyMap.get(d) || {
-          date: d,
-          fuelLitres: 0,
-          fuelAmount: 0,
-          productAmount: 0,
-          productProfit: 0,
-          expenseAmount: 0,
-          creditGiven: 0,
-          cashReceived: 0,
-        };
+        const curr = getOrCreateDay(e.date);
         curr.expenseAmount += e.amount || 0;
-        dailyMap.set(d, curr);
       }
 
       for (const c of mCredits) {
-        const d = c.date;
-        const curr = dailyMap.get(d) || {
-          date: d,
-          fuelLitres: 0,
-          fuelAmount: 0,
-          productAmount: 0,
-          productProfit: 0,
-          expenseAmount: 0,
-          creditGiven: 0,
-          cashReceived: 0,
-        };
+        const curr = getOrCreateDay(c.date);
         if (c.isPayment === 1) {
           curr.cashReceived += c.total || 0;
         } else {
           curr.creditGiven += c.total || 0;
         }
-        dailyMap.set(d, curr);
       }
 
-      const dailyBreakdown = Array.from(dailyMap.values()).map((row) => {
-        const fuelProfit = row.fuelLitres * 9.87;
-        const totalSales = row.fuelAmount + row.productAmount;
-        const netProfit = fuelProfit + row.productProfit - row.expenseAmount;
-        return {
-          ...row,
-          fuelProfit,
-          totalSales,
-          netProfit,
-        };
-      }).sort((a, b) => b.date.localeCompare(a.date));
+      const dailyBreakdown = await Promise.all(
+        Array.from(dailyMap.values()).map(async (row) => {
+          const dayRate = await getRatesForDate(pumpId, row.date);
+          const fuelProfit = calculateFuelProfitFromSource(
+            {
+              petrolLitres: row.petrolLitres,
+              dieselLitres: row.dieselLitres,
+              hioctaneLitres: row.hioctaneLitres,
+            },
+            dayRate,
+            purchases
+          );
+          const totalSales = row.fuelAmount + row.productAmount;
+          const netProfit = fuelProfit + row.productProfit - row.expenseAmount;
+          return {
+            ...row,
+            fuelProfit,
+            totalSales,
+            netProfit,
+          };
+        })
+      );
+
+      dailyBreakdown.sort((a, b) => toStandardYMD(b.date).localeCompare(toStandardYMD(a.date)));
 
       const monthlyTotals = dailyBreakdown.reduce(
         (acc, row) => ({
@@ -185,31 +192,70 @@ export async function GET(request: Request) {
       });
     }
 
-    // Single Date Detailed Pump Report
-    const rate = await getRatesForDate(pumpId, date);
+    // Single Date Detailed Pump Report (matches both DD-MM-YYYY and YYYY-MM-DD)
+    const rate = await getRatesForDate(pumpId, pkDate);
 
-    const readings = await db
-      .select({
-        id: dailyReadings.id,
-        nozzleId: dailyReadings.nozzle_id,
-        nozzleName: nozzles.name,
-        tankId: nozzles.tank_id,
-        tankName: tanks.name,
-        fuelType: tanks.fuel_type,
-        startTime: dailyReadings.start_time,
-        endTime: dailyReadings.end_time,
-        startReading: dailyReadings.start_reading,
-        endReading: dailyReadings.end_reading,
-        morningReading: dailyReadings.morning_reading,
-        eveningReading: dailyReadings.evening_reading,
-        litresSold: dailyReadings.litres_sold,
-        rate: dailyReadings.rate,
-        amount: dailyReadings.amount,
-      })
-      .from(dailyReadings)
-      .leftJoin(nozzles, eq(dailyReadings.nozzle_id, nozzles.id))
-      .leftJoin(tanks, eq(nozzles.tank_id, tanks.id))
-      .where(and(eq(dailyReadings.date, date), eq(dailyReadings.pump_id, pumpId)));
+    const [allReadings, allPSales, allExpenses, allCredit, allTanks] = await Promise.all([
+      db
+        .select({
+          id: dailyReadings.id,
+          date: dailyReadings.date,
+          nozzleId: dailyReadings.nozzle_id,
+          nozzleName: nozzles.name,
+          tankId: nozzles.tank_id,
+          tankName: tanks.name,
+          fuelType: tanks.fuel_type,
+          startTime: dailyReadings.start_time,
+          endTime: dailyReadings.end_time,
+          startReading: dailyReadings.start_reading,
+          endReading: dailyReadings.end_reading,
+          morningReading: dailyReadings.morning_reading,
+          eveningReading: dailyReadings.evening_reading,
+          litresSold: dailyReadings.litres_sold,
+          rate: dailyReadings.rate,
+          amount: dailyReadings.amount,
+        })
+        .from(dailyReadings)
+        .leftJoin(nozzles, eq(dailyReadings.nozzle_id, nozzles.id))
+        .leftJoin(tanks, eq(nozzles.tank_id, tanks.id))
+        .where(eq(dailyReadings.pump_id, pumpId)),
+      db
+        .select({
+          id: productSales.id,
+          date: productSales.date,
+          productName: products.name,
+          category: products.category,
+          qty: productSales.qty,
+          total: productSales.total,
+          profit: productSales.profit,
+        })
+        .from(productSales)
+        .leftJoin(products, eq(productSales.product_id, products.id))
+        .where(eq(productSales.pump_id, pumpId)),
+      db.select().from(expenses).where(eq(expenses.pump_id, pumpId)),
+      db
+        .select({
+          id: creditSales.id,
+          date: creditSales.date,
+          customerName: creditCustomers.name,
+          vehicleNo: creditCustomers.vehicle_no,
+          type: creditSales.type,
+          details: creditSales.details,
+          total: creditSales.total,
+          isPayment: creditSales.is_payment,
+        })
+        .from(creditSales)
+        .leftJoin(creditCustomers, eq(creditSales.customer_id, creditCustomers.id))
+        .where(eq(creditSales.pump_id, pumpId)),
+      db.select().from(tanks).where(eq(tanks.pump_id, pumpId)),
+    ]);
+
+    const matchesDate = (d?: string | null) => d === pkDate || d === ymdDate;
+
+    const readings = allReadings.filter((r) => matchesDate(r.date));
+    const pSales = allPSales.filter((p) => matchesDate(p.date));
+    const dayExpenses = allExpenses.filter((e) => matchesDate(e.date));
+    const dayCredit = allCredit.filter((c) => matchesDate(c.date));
 
     let petrolLitres = 0;
     let dieselLitres = 0;
@@ -217,63 +263,34 @@ export async function GET(request: Request) {
     let totalFuelAmount = 0;
 
     for (const r of readings) {
-      if (r.fuelType === "Diesel") dieselLitres += r.litresSold || 0;
-      else if (r.fuelType === "HiOctane") hioctaneLitres += r.litresSold || 0;
-      else petrolLitres += r.litresSold || 0;
+      const ltr = r.litresSold || 0;
+      const cat = normalizeFuelCategory(r.fuelType);
+      if (cat === "Diesel") dieselLitres += ltr;
+      else if (cat === "HiOctane") hioctaneLitres += ltr;
+      else petrolLitres += ltr;
       totalFuelAmount += r.amount || 0;
     }
     const totalFuelLitres = petrolLitres + dieselLitres + hioctaneLitres;
 
-    // Product Sales for date
-    const pSales = await db
-      .select({
-        id: productSales.id,
-        productName: products.name,
-        category: products.category,
-        qty: productSales.qty,
-        total: productSales.total,
-        profit: productSales.profit,
-      })
-      .from(productSales)
-      .leftJoin(products, eq(productSales.product_id, products.id))
-      .where(and(eq(productSales.date, date), eq(productSales.pump_id, pumpId)));
-
     const totalProductSales = pSales.reduce((acc, p) => acc + (p.total || 0), 0);
     const totalProductProfit = pSales.reduce((acc, p) => acc + (p.profit || 0), 0);
-
-    // Expenses for date
-    const dayExpenses = await db.select().from(expenses).where(and(eq(expenses.date, date), eq(expenses.pump_id, pumpId)));
     const totalExpenses = dayExpenses.reduce((acc, e) => acc + (e.amount || 0), 0);
-
-    // Credit transactions for date
-    const dayCredit = await db
-      .select({
-        id: creditSales.id,
-        customerName: creditCustomers.name,
-        vehicleNo: creditCustomers.vehicle_no,
-        type: creditSales.type,
-        details: creditSales.details,
-        total: creditSales.total,
-        isPayment: creditSales.is_payment,
-      })
-      .from(creditSales)
-      .leftJoin(creditCustomers, eq(creditSales.customer_id, creditCustomers.id))
-      .where(and(eq(creditSales.date, date), eq(creditSales.pump_id, pumpId)));
 
     const creditGiven = dayCredit.filter((c) => c.isPayment === 0).reduce((acc, c) => acc + (c.total || 0), 0);
     const cashWasooli = dayCredit.filter((c) => c.isPayment === 1).reduce((acc, c) => acc + (c.total || 0), 0);
 
-    const fuelProfit = totalFuelLitres * 9.87;
+    const fuelProfit = calculateFuelProfitFromSource(
+      { petrolLitres, dieselLitres, hioctaneLitres },
+      rate,
+      purchases
+    );
     const grandTotalSales = totalFuelAmount + totalProductSales;
     const netProfit = fuelProfit + totalProductProfit - totalExpenses;
-
-    // Tanks Status
-    const allTanks = await db.select().from(tanks).where(eq(tanks.pump_id, pumpId));
 
     return NextResponse.json({
       success: true,
       type: "daily",
-      date,
+      date: pkDate,
       rate,
       summary: {
         petrolLitres,

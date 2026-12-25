@@ -3,7 +3,7 @@ import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
-  title: "Nexeta Petrol Pump Manager | باکمال پیٹرول پمپ مینیجر",
+  title: "Nexeta Petrol Pump Manager | جدید پیٹرول پمپ مینیجر",
   description:
     "Automated petrol pump management SaaS system for Pakistani petrol pumps. Turso LibSQL database, live nozzle readings, udhar khata, tank dip khata, employee duties, and daily rates.",
   manifest: "/manifest.json",

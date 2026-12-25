@@ -28,7 +28,7 @@ export default function SaaSMarketingLandingPage() {
     <div className="min-h-screen bg-slate-50 text-slate-800 selection:bg-indigo-600 selection:text-white">
       {/* Top Announcement Bar */}
       <div className="bg-gradient-to-r from-indigo-700 via-purple-700 to-indigo-800 text-white text-xs py-2 px-4 text-center font-bold shadow-xs">
-        <span>🇵🇰 پاکستان بھر کے 100+ پٹرول پمپس کے لیے قابل اعتماد SaaS سسٹم — 14 دن کا مفت ٹرائل حاصل کریں!</span>
+        <span>🇵🇰 پاکستانی پٹرول پمپس کے لیے جدید کلاؤڈ SaaS سسٹم — 14 دن کا مفت ٹرائل حاصل کریں!</span>
       </div>
 
       {/* Hero Section */}
@@ -48,7 +48,7 @@ export default function SaaSMarketingLandingPage() {
           </p>
 
           {/* Call to Actions */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4 flex-wrap">
             <Link
               href="/register"
               className="w-full sm:w-auto px-7 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-500 hover:to-purple-600 text-white font-extrabold text-sm shadow-xl shadow-indigo-600/25 transition-all hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
@@ -65,6 +65,16 @@ export default function SaaSMarketingLandingPage() {
               <span>🎮 ایک کلک لائیو ڈیمو دیکھیں (Live Demo)</span>
             </Link>
 
+            <a
+              href="https://wa.me/923400072030"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto px-6 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 transition-all hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
+            >
+              <MessageCircle className="w-4 h-4 fill-white" />
+              <span>واٹس ایپ پر رابطہ کریں (0340-0072030)</span>
+            </a>
+
             <Link
               href="/login"
               className="w-full sm:w-auto px-5 py-4 rounded-2xl text-indigo-600 hover:text-indigo-800 font-bold text-sm transition-colors text-center"
@@ -73,7 +83,7 @@ export default function SaaSMarketingLandingPage() {
             </Link>
           </div>
 
-          <div className="flex items-center justify-center gap-6 text-xs text-slate-500 font-semibold pt-2">
+          <div className="flex items-center justify-center gap-6 text-xs text-slate-500 font-semibold pt-2 flex-wrap">
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               14 دن مفت
@@ -84,19 +94,59 @@ export default function SaaSMarketingLandingPage() {
             </span>
             <span className="flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              فوری ایکٹیویشن
+              آسان آن لائن سیٹ اپ
             </span>
           </div>
         </div>
 
-        {/* Dashboard Preview Banner */}
-        <div className="mt-12 rounded-3xl p-3 bg-gradient-to-b from-indigo-500/20 via-purple-500/10 to-transparent border border-slate-200/80 shadow-2xl max-w-5xl mx-auto">
-          <div className="rounded-2xl overflow-hidden border border-slate-300 shadow-lg bg-white relative">
-            <img
-              src="/dashboard-screenshot.jpg"
-              alt="Nexeta Petrol Dashboard Preview"
-              className="w-full h-auto object-cover"
-            />
+        {/* Dashboard Preview Banner with Realistic Demo Figures */}
+        <div className="mt-12 rounded-3xl p-3 sm:p-4 bg-gradient-to-b from-indigo-500/20 via-purple-500/10 to-transparent border border-slate-200/80 shadow-2xl max-w-5xl mx-auto">
+          <div className="rounded-2xl overflow-hidden border border-slate-300 shadow-lg bg-slate-50 p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gradient-to-r from-[#065F46] to-[#064E3B] text-white rounded-2xl p-4">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center font-black">⛽</span>
+                <div>
+                  <div className="font-black text-base sm:text-lg">المدینہ پیٹرولیم سروس (ڈیمو اسٹیشن)</div>
+                  <div className="text-[11px] text-emerald-200">Lahore Station • Live Daily Overview</div>
+                </div>
+              </div>
+              <span className="self-start sm:self-auto text-[11px] px-3 py-1 rounded-full bg-white/15 text-emerald-100 font-bold">
+                نمونہ ڈیش بورڈ (Sample Preview)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-left">
+              <div className="p-4 rounded-2xl bg-white border border-emerald-200 border-l-4 border-l-emerald-500 shadow-xs">
+                <div className="text-[11px] font-bold text-emerald-700">1. آج کی فیول فروخت (Fuel Sales)</div>
+                <div className="text-2xl font-black text-slate-900 font-mono mt-1">Rs. 1,485,200</div>
+                <div className="text-[11px] text-slate-500 mt-1 font-mono">4,950.00 Litres Sold Today</div>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-indigo-200 border-l-4 border-l-indigo-500 shadow-xs">
+                <div className="text-[11px] font-bold text-indigo-700">2. کل ریونیو (Total Revenue)</div>
+                <div className="text-2xl font-black text-slate-900 font-mono mt-1">Rs. 1,542,800</div>
+                <div className="text-[11px] text-slate-500 mt-1">فیول + موبل آئل و دیگر سامان</div>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 border-l-4 border-l-amber-500 shadow-xs">
+                <div className="text-[11px] font-bold text-amber-700">3. کل ادھار بقایا (Credit Ledger)</div>
+                <div className="text-2xl font-black text-slate-900 font-mono mt-1">Rs. 215,000</div>
+                <div className="text-[11px] text-slate-500 mt-1">واٹس ایپ بل ریمائنڈر فعال</div>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-rose-200 border-l-4 border-l-rose-500 shadow-xs">
+                <div className="text-[11px] font-bold text-rose-700">4. روزانہ پمپ اخراجات (Expenses)</div>
+                <div className="text-2xl font-black text-slate-900 font-mono mt-1">Rs. 18,500</div>
+                <div className="text-[11px] text-slate-500 mt-1">بجلی، جنریٹر اور اسٹاف اخراجات</div>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-purple-200 border-l-4 border-l-purple-500 shadow-xs">
+                <div className="text-[11px] font-bold text-purple-700">5. خالص منافع (Net Profit)</div>
+                <div className="text-2xl font-black text-emerald-700 font-mono mt-1">Rs. 74,350</div>
+                <div className="text-[11px] text-slate-500 mt-1">اخراجات منفی کر کے خالص بچت</div>
+              </div>
+              <div className="p-4 rounded-2xl bg-white border border-cyan-200 border-l-4 border-l-cyan-500 shadow-xs">
+                <div className="text-[11px] font-bold text-cyan-700">6. لائیو ٹینک اسٹاک (Tank Stock)</div>
+                <div className="text-2xl font-black text-slate-900 font-mono mt-1">28,450 L</div>
+                <div className="text-[11px] text-slate-500 mt-1">Petrol 12,200 L • Diesel 16,250 L</div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -106,7 +156,7 @@ export default function SaaSMarketingLandingPage() {
         <div className="max-w-7xl mx-auto space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="text-xs font-black uppercase tracking-wider text-indigo-600">
-              6 CARDS ARCHITECTURE
+              مکمل اسٹیشن کنٹرول
             </span>
             <h2 className="text-2xl sm:text-4xl font-black text-slate-900">
               مکمل شفافیت اور 6 کارڈز کا لائیو کنٹرول سسٹم
@@ -151,7 +201,7 @@ export default function SaaSMarketingLandingPage() {
               <div className="w-10 h-10 rounded-xl bg-rose-200 text-rose-700 flex items-center justify-center font-bold">
                 <Receipt className="w-5 h-5" />
               </div>
-              <h3 className="text-base font-black text-rose-950">4. روزانہ پمپ اخراجات (Kharcha)</h3>
+              <h3 className="text-base font-black text-rose-950">4. روزانہ پمپ اخراجات</h3>
               <p className="text-xs text-rose-900/80 leading-relaxed font-medium">
                 بجلی کے بل، جنریٹر کا ڈیزل، عملے کا کھانا چائے، اور مینٹیننس کا الگ الگ ریکارڈ تاکہ کوئی خرچہ غائب نہ ہو۔
               </p>
@@ -195,30 +245,26 @@ export default function SaaSMarketingLandingPage() {
         </div>
 
         <div className="max-w-md mx-auto rounded-3xl bg-white border-2 border-indigo-500 shadow-2xl overflow-hidden p-8 relative">
-          <div className="absolute top-0 right-0 bg-indigo-600 text-white text-[10px] font-black uppercase px-4 py-1.5 rounded-bl-xl tracking-wider">
-            Most Popular
-          </div>
-
           <div className="space-y-4">
             <h3 className="text-xl font-black text-slate-900">Nexeta Station SaaS Plan</h3>
             <p className="text-xs text-slate-500 font-medium">
               مکمل آٹومیشن پیکیج ایک پٹرول پمپ اسٹیشن کے لیے
             </p>
 
-            <div className="flex items-baseline gap-2 pt-2">
-              <span className="text-4xl sm:text-5xl font-black text-indigo-900 font-mono">Rs. 3,000</span>
-              <span className="text-sm text-slate-500 font-bold">/ ماہانہ (Per Month)</span>
+            <div className="flex items-baseline gap-2 pt-2 whitespace-nowrap flex-nowrap">
+              <span className="text-3xl sm:text-4xl font-black text-indigo-900 font-mono">Rs. 3,000</span>
+              <span className="text-sm text-slate-500 font-bold">/ ماہانہ</span>
             </div>
 
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>پہلے 14 دن مکمل مفت ٹرائل (14 Days Free Trial)</span>
+              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>پہلے 14 دن مکمل مفت ٹرائل — بعد میں صرف Rs. 3,000/ماہانہ</span>
             </div>
 
             <div className="space-y-3 pt-4 border-t border-slate-100 text-xs font-medium text-slate-700">
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>لامحدود نوزلز اور ٹینکس (Unlimited Nozzles & Tanks)</span>
+                <span>متعدد نوزلز، ڈسپنسرز اور ٹینکس کی مکمل مانیٹرنگ</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
@@ -242,11 +288,11 @@ export default function SaaSMarketingLandingPage() {
               </div>
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>بینک گریڈ کلاؤڈ ڈیٹا سیکیورٹی (Turso LibSQL)</span>
+                <span>محفوظ کلاؤڈ ڈیٹا بیک اپ اور ملٹی ٹیننٹ رسائی</span>
               </div>
             </div>
 
-            <div className="pt-6">
+            <div className="pt-6 space-y-3">
               <Link
                 href="/register"
                 className="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition-all hover:scale-102"
@@ -254,6 +300,15 @@ export default function SaaSMarketingLandingPage() {
                 <span>ابھی رجسٹر کریں (Start Free Trial)</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
+              <a
+                href="https://wa.me/923400072030"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4 text-emerald-600" />
+                <span>واٹس ایپ پر معلومات لیں: 03400072030</span>
+              </a>
             </div>
           </div>
         </div>
@@ -272,10 +327,12 @@ export default function SaaSMarketingLandingPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-6 text-xs font-semibold">
+          <div className="flex items-center gap-6 text-xs font-semibold flex-wrap justify-center">
             <Link href="/login" className="hover:text-white transition-colors">لاگ ان</Link>
             <Link href="/register" className="hover:text-white transition-colors">رجسٹر کریں</Link>
-            <Link href="/super-admin/login" className="hover:text-amber-400 transition-colors">سوپر ایڈمن پورٹل</Link>
+            <Link href="/billing" className="hover:text-white transition-colors">فیس ادائیگی</Link>
+            <Link href="/terms" className="hover:text-white transition-colors">شرائط و ضوابط</Link>
+            <Link href="/privacy" className="hover:text-white transition-colors">پرائیویسی پالیسی</Link>
             <a
               href="https://wa.me/923400072030"
               target="_blank"
@@ -288,8 +345,8 @@ export default function SaaSMarketingLandingPage() {
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto mt-8 pt-6 border-t border-slate-800/80 text-center text-slate-500 text-[11px]">
-          Developed by <strong>Naveed Bhatti</strong> • Nexeta Technologies • All Rights Reserved © {new Date().getFullYear()}
+        <div className="max-w-7xl mx-auto mt-8 pt-6 border-t border-slate-800/80 text-center text-slate-400 text-xs">
+          Developed by Naveed Bhatti 03400072030
         </div>
       </footer>
     </div>
