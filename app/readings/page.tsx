@@ -15,10 +15,15 @@ import {
   Clock,
   PlusCircle,
   TrendingUp,
-  Sparkles
+  Sparkles,
+  Receipt,
+  History
 } from "lucide-react";
 import { formatRs, formatLitres, getTodayDatePK, formatDate, toStandardYMD } from "@/lib/formatters";
 import { DailyRate } from "@/lib/types";
+import ThermalReceiptModal from "@/components/ThermalReceiptModal";
+import { useThermalReceipt } from "@/lib/useThermalReceipt";
+import { StationPrintInfo, ThermalReceiptData } from "@/lib/thermal-export";
 
 interface NozzleReadingRow {
   readingId: number | null;
@@ -57,6 +62,55 @@ export default function DailyReadingsPage() {
   const [modalStartReading, setModalStartReading] = useState<string>("");
   const [modalEndReading, setModalEndReading] = useState<string>("");
 
+  // Thermal Receipt Hook + Fuel Sale Entry & History
+  const {
+    receiptOpen,
+    setReceiptOpen,
+    receiptLoading,
+    receiptData,
+    stationInfo,
+    openThermalReceipt,
+    openExistingReceipt,
+  } = useThermalReceipt();
+  const [saleHistory, setSaleHistory] = useState<ThermalReceiptData[]>([]);
+  const [historyStation, setHistoryStation] = useState<StationPrintInfo>({
+    stationName: "Nexeta Petrol",
+    paperSize: "58mm",
+  });
+  const [partiesList, setPartiesList] = useState<any[]>([]);
+  const [showSaleReceiptModal, setShowSaleReceiptModal] = useState(false);
+  const [saleFuelType, setSaleFuelType] = useState<"Petrol" | "Diesel" | "HiOctane" | "Super">("Petrol");
+  const [saleLiters, setSaleLiters] = useState("");
+  const [saleRate, setSaleRate] = useState("");
+  const [saleTotal, setSaleTotal] = useState("");
+  const [salePaymentType, setSalePaymentType] = useState<"cash" | "credit">("cash");
+  const [salePartyId, setSalePartyId] = useState("");
+  const [submittingSale, setSubmittingSale] = useState(false);
+
+  const fetchSaleHistory = async () => {
+    try {
+      const res = await fetch("/api/receipts?type=fuel_sale&limit=50");
+      const data = await res.json();
+      if (data.success) {
+        setSaleHistory(data.receipts || []);
+        if (data.station) setHistoryStation(data.station);
+      }
+    } catch {}
+  };
+
+  const fetchPartiesForSale = async () => {
+    try {
+      const resMe = await fetch("/api/auth/me").catch(() => null);
+      const meData = resMe && resMe.ok ? await resMe.json() : null;
+      const pId = meData?.session?.pumpId || 1;
+      const resP = await fetch(`/api/pumps/${pId}/parties`);
+      const pData = await resP.json();
+      if (pData.success && Array.isArray(pData.parties)) {
+        setPartiesList(pData.parties);
+      }
+    } catch {}
+  };
+
   const fetchReadings = async (dateStr: string) => {
     try {
       setLoading(true);
@@ -91,7 +145,101 @@ export default function DailyReadingsPage() {
 
   useEffect(() => {
     fetchReadings(selectedDate);
+    fetchSaleHistory();
+    fetchPartiesForSale();
   }, [selectedDate]);
+
+  const getRateForSaleFuel = (ft: string) => {
+    if (!rate) return 0;
+    if (ft === "Diesel") return Number(rate.diesel_rate || 0);
+    if (ft === "HiOctane") return Number(rate.hioctane_rate || 0);
+    if (ft === "Super") return Number((rate as any).super_rate || rate.petrol_rate || 0);
+    return Number(rate.petrol_rate || 0);
+  };
+
+  const openFuelSaleModal = () => {
+    const r = getRateForSaleFuel(saleFuelType);
+    setSaleRate(r > 0 ? String(r) : "");
+    setSaleLiters("");
+    setSaleTotal("");
+    setSalePaymentType("cash");
+    setShowSaleReceiptModal(true);
+  };
+
+  const handleSaleFuelTypeChange = (ft: "Petrol" | "Diesel" | "HiOctane" | "Super") => {
+    setSaleFuelType(ft);
+    const r = getRateForSaleFuel(ft);
+    if (r > 0) {
+      setSaleRate(String(r));
+      const l = parseFloat(saleLiters) || 0;
+      if (l > 0) setSaleTotal(String(Math.round(l * r)));
+    }
+  };
+
+  const handleSaleLitersChange = (val: string) => {
+    setSaleLiters(val);
+    const l = parseFloat(val) || 0;
+    const r = parseFloat(saleRate) || 0;
+    if (l > 0 && r > 0) setSaleTotal(String(Math.round(l * r)));
+    else if (!val) setSaleTotal("");
+  };
+
+  const handleSaleTotalChange = (val: string) => {
+    setSaleTotal(val);
+    const t = parseFloat(val) || 0;
+    const r = parseFloat(saleRate) || 0;
+    if (t > 0 && r > 0) setSaleLiters((t / r).toFixed(2));
+  };
+
+  const handleSubmitFuelSaleReceipt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const litersNum = parseFloat(saleLiters) || 0;
+    const rateNum = parseFloat(saleRate) || 0;
+    const totalNum = parseFloat(saleTotal) || Math.round(litersNum * rateNum);
+    if (totalNum <= 0) return;
+
+    try {
+      setSubmittingSale(true);
+      await openThermalReceipt({
+        receiptType: "fuel_sale",
+        fuelType: saleFuelType,
+        liters: litersNum,
+        rate: rateNum,
+        totalAmount: totalNum,
+        paymentType: salePaymentType,
+        partyId: salePaymentType === "credit" && salePartyId ? Number(salePartyId) : null,
+        recordPartyCredit: salePaymentType === "credit" && Boolean(salePartyId),
+        date: formatDate(selectedDate),
+      });
+      setShowSaleReceiptModal(false);
+      fetchSaleHistory();
+      if (salePaymentType === "credit") fetchPartiesForSale();
+    } catch (err: any) {
+      setErrorMessage(err.message || "Failed to create fuel sale receipt");
+    } finally {
+      setSubmittingSale(false);
+    }
+  };
+
+  const handlePrintReadingRow = async (row: NozzleReadingRow) => {
+    try {
+      await openThermalReceipt({
+        receiptType: "fuel_sale",
+        sourceType: row.readingId ? "reading" : null,
+        sourceId: row.readingId || null,
+        fuelType: row.fuelType || "Petrol",
+        liters: row.litresSold,
+        rate: row.rate,
+        totalAmount: row.amount,
+        paymentType: "cash",
+        payload: { nozzle_name: row.nozzleName },
+        date: formatDate(selectedDate),
+      });
+      fetchSaleHistory();
+    } catch (err: any) {
+      setErrorMessage(err.message || "Failed to print receipt");
+    }
+  };
 
   useEffect(() => {
     const handleRatesUpdated = () => {
@@ -273,6 +421,14 @@ export default function DailyReadingsPage() {
               className="bg-transparent text-slate-900 text-xs font-bold font-mono focus:outline-none w-28 text-center"
             />
           </div>
+
+          <button
+            onClick={openFuelSaleModal}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs shadow-md hover:shadow-lg transition-all"
+          >
+            <Receipt className="w-4 h-4" />
+            <span>فیول سیل رسید (Print Sale)</span>
+          </button>
 
           <button
             onClick={() => openSingleModal()}
@@ -475,19 +631,20 @@ export default function DailyReadingsPage() {
                   Amount (Rs)
                   <div className="text-[9px] text-blue-700 font-bold lowercase">کل رقم</div>
                 </th>
+                <th className="py-3 px-2 text-center">رسید</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={10} className="py-12 text-center text-slate-400">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-600" />
                     نوزل ریڈنگز لوڈ ہو رہی ہیں...
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400">
+                  <td colSpan={10} className="py-8 text-center text-slate-400">
                     کوئی نوزل نہیں ملی۔ سیٹنگز میں جا کر نوزلز بنائیں۔
                   </td>
                 </tr>
@@ -614,6 +771,20 @@ export default function DailyReadingsPage() {
                       <td className="py-3 px-4 text-right font-mono font-black text-blue-800 whitespace-nowrap text-sm">
                         {formatRs(row.amount)}
                       </td>
+
+                      {/* Thermal Receipt Print */}
+                      <td className="py-3 px-2 text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={row.litresSold <= 0 || receiptLoading}
+                          onClick={() => handlePrintReadingRow(row)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] disabled:opacity-40 transition-colors"
+                          title="Print Thermal Receipt"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>پرچی</span>
+                        </button>
+                      </td>
                     </tr>
                   );
                 })
@@ -633,6 +804,7 @@ export default function DailyReadingsPage() {
                 <td className="py-4 px-4 text-right font-mono font-black text-blue-900 text-lg">
                   {formatRs(grandTotalAmount)}
                 </td>
+                <td />
               </tr>
             </tfoot>
           </table>
@@ -804,6 +976,224 @@ export default function DailyReadingsPage() {
           </div>
         </div>
       )}
+      {/* SALE HISTORY & RECEIPT REPRINT */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden">
+        <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-indigo-600" />
+            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
+              فروخت ہسٹری و رسید ری پرنٹ (Sale History & Receipt Reprint)
+            </h2>
+          </div>
+          <span className="text-xs font-mono font-bold text-slate-500">
+            {saleHistory.length} receipts
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-700 uppercase tracking-wider text-[11px] font-bold border-b border-slate-200">
+              <tr>
+                <th className="py-3 px-3">Receipt #</th>
+                <th className="py-3 px-3">تاریخ / Date</th>
+                <th className="py-3 px-3">ایندھن / Fuel</th>
+                <th className="py-3 px-3 text-right">لیٹرز / Liters</th>
+                <th className="py-3 px-3 text-right">ریٹ / Rate</th>
+                <th className="py-3 px-3 text-right">کل رقم / Total</th>
+                <th className="py-3 px-3 text-center">ادائیگی / Payment</th>
+                <th className="py-3 px-3 text-center">ری پرنٹ / Reprint</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
+              {saleHistory.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                    ابھی تک کوئی فیول سیل رسید پرنٹ نہیں ہوئی۔ اوپر &quot;فیول سیل رسید&quot; بٹن سے نئی رسید بنائیں۔
+                  </td>
+                </tr>
+              ) : (
+                saleHistory.map((item) => (
+                  <tr key={item.receipt_no} className="hover:bg-slate-50">
+                    <td className="py-2.5 px-3 font-mono font-black text-indigo-700">{item.receipt_no}</td>
+                    <td className="py-2.5 px-3 font-mono text-slate-600">{item.date}</td>
+                    <td className="py-2.5 px-3 font-bold">{item.fuel_type || "Petrol"}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-bold">
+                      {Number(item.liters || 0).toFixed(2)} L
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono">
+                      Rs. {Number(item.rate || 0).toFixed(2)}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-mono font-black text-slate-900">
+                      {formatRs(item.total_amount)}
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          item.payment_type === "credit"
+                            ? "bg-rose-100 text-rose-800"
+                            : "bg-emerald-100 text-emerald-800"
+                        }`}
+                      >
+                        {item.payment_type === "credit"
+                          ? `Credit (${item.party_name || "Party"})`
+                          : "Cash / نقد"}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => openExistingReceipt(item, historyStation, true)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-indigo-800 font-bold text-[11px] transition-colors"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Reprint</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* MODAL: FUEL SALE ENTRY & THERMAL RECEIPT */}
+      {showSaleReceiptModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                <Receipt className="w-5 h-5 text-emerald-600" />
+                <span>فیول سیل رسید انٹری (Fuel Sale Receipt)</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSaleReceiptModal(false)}
+                className="text-slate-400 hover:text-slate-700 text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitFuelSaleReceipt} className="space-y-4 mt-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">ایندھن / Fuel Type</label>
+                  <select
+                    value={saleFuelType}
+                    onChange={(e) => handleSaleFuelTypeChange(e.target.value as any)}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50"
+                  >
+                    <option value="Petrol">Petrol (پٹرول)</option>
+                    <option value="Diesel">Diesel (ڈیزل)</option>
+                    <option value="HiOctane">HiOctane (ہائی اوکٹین)</option>
+                    <option value="Super">Super (سپر)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">ادائیگی / Payment</label>
+                  <select
+                    value={salePaymentType}
+                    onChange={(e) => setSalePaymentType(e.target.value as "cash" | "credit")}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50"
+                  >
+                    <option value="cash">Cash / نقد</option>
+                    <option value="credit">Credit / ادھار</option>
+                  </select>
+                </div>
+              </div>
+
+              {salePaymentType === "credit" && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">پارٹی منتخب کریں / Party *</label>
+                  <select
+                    required
+                    value={salePartyId}
+                    onChange={(e) => setSalePartyId(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-indigo-300 text-xs font-bold bg-indigo-50/40"
+                  >
+                    <option value="">پارٹی منتخب کریں...</option>
+                    {partiesList.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} (Bal: Rs. {Math.round(p.balance || 0).toLocaleString()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">لیٹرز / Liters *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={saleLiters}
+                    onChange={(e) => handleSaleLitersChange(e.target.value)}
+                    placeholder="20"
+                    className="w-full p-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">ریٹ / Rate (Rs) *</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={saleRate}
+                    onChange={(e) => {
+                      setSaleRate(e.target.value);
+                      const l = parseFloat(saleLiters) || 0;
+                      const r = parseFloat(e.target.value) || 0;
+                      if (l > 0 && r > 0) setSaleTotal(String(Math.round(l * r)));
+                    }}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 text-sm font-mono font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">کل رقم / Total Amount (Rs) *</label>
+                <input
+                  type="number"
+                  step="1"
+                  required
+                  value={saleTotal}
+                  onChange={(e) => handleSaleTotalChange(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-emerald-400 bg-emerald-50/50 text-base font-mono font-black text-emerald-900"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowSaleReceiptModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
+                >
+                  منسوخ
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingSale}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md disabled:opacity-50"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>{submittingSale ? "تیار ہو رہا ہے..." : "محفوظ و پرنٹ کریں"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* THERMAL RECEIPT MODAL */}
+      <ThermalReceiptModal
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        receipt={receiptData}
+        station={stationInfo}
+      />
     </div>
   );
 }

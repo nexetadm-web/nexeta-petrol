@@ -22,6 +22,8 @@ import {
 import { formatRs, getTodayDatePK, formatDate } from "@/lib/formatters";
 import { CashClosing } from "@/lib/types";
 import { downloadCashClosingPDF } from "@/lib/pdf-generator";
+import ThermalReceiptModal from "@/components/ThermalReceiptModal";
+import { useThermalReceipt } from "@/lib/useThermalReceipt";
 
 export default function CashClosingPage() {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDatePK());
@@ -45,6 +47,15 @@ export default function CashClosingPage() {
   const [submittedBy, setSubmittedBy] = useState<string>("");
   const [receiverName, setReceiverName] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
+
+  const {
+    receiptOpen,
+    setReceiptOpen,
+    receiptLoading,
+    receiptData,
+    stationInfo,
+    openThermalReceipt,
+  } = useThermalReceipt();
 
   const fetchData = async () => {
     try {
@@ -191,6 +202,32 @@ export default function CashClosingPage() {
           >
             <Printer className="w-3.5 h-3.5 text-slate-600" />
             <span>پرنٹ (Print)</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={receiptLoading}
+            onClick={() =>
+              openThermalReceipt({
+                receiptType: "shift_closing",
+                totalAmount: totalSale,
+                paymentType: "summary",
+                payload: {
+                  shift_name: shift,
+                  staff_name: submittedBy || "Operator",
+                  credit: udharGiven,
+                  expense: kharchaTotal,
+                  expected_cash: expectedCash,
+                  actual_cash: enteredActual || expectedCash,
+                  difference: enteredActual ? enteredActual - expectedCash : 0,
+                },
+                date: formatDate(selectedDate),
+              })
+            }
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-all"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>تھرمل رسید (Thermal)</span>
           </button>
 
           <button
@@ -587,13 +624,42 @@ export default function CashClosingPage() {
                       </td>
 
                       <td className="py-3.5 px-3 text-center">
-                        <button
-                          onClick={() => handleDeleteClosing(c.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                          title="حذف کریں"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            disabled={receiptLoading}
+                            onClick={() =>
+                              openThermalReceipt({
+                                receiptType: "shift_closing",
+                                sourceType: "cash_closing",
+                                sourceId: c.id,
+                                totalAmount: c.total_sale_rs,
+                                paymentType: "summary",
+                                payload: {
+                                  shift_name: c.shift,
+                                  staff_name: c.submitted_by || "Operator",
+                                  credit: c.total_udhar_rs,
+                                  expense: c.total_kharcha_rs,
+                                  expected_cash: c.expected_cash_in_hand,
+                                  actual_cash: c.actual_cash_submitted_rs,
+                                  difference: c.difference_rs,
+                                },
+                                date: c.date,
+                              })
+                            }
+                            className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 transition-colors"
+                            title="تھرمل رسید پرنٹ"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteClosing(c.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                            title="حذف کریں"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -603,6 +669,13 @@ export default function CashClosingPage() {
           </table>
         </div>
       </div>
+      {/* THERMAL RECEIPT MODAL */}
+      <ThermalReceiptModal
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        receipt={receiptData}
+        station={stationInfo}
+      />
     </div>
   );
 }

@@ -18,9 +18,12 @@ import {
   Layers,
   HelpCircle,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  Printer
 } from "lucide-react";
 import { formatRs, formatLitres, getTodayDatePK, formatDate } from "@/lib/formatters";
+import ThermalReceiptModal from "@/components/ThermalReceiptModal";
+import { useThermalReceipt } from "@/lib/useThermalReceipt";
 import { Shift } from "@/lib/types";
 import {
   calculateShift,
@@ -86,6 +89,15 @@ export default function PumpShiftsPage() {
   const [closing, setClosing] = useState<boolean>(false);
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [closeAuditResult, setCloseAuditResult] = useState<any | null>(null);
+
+  const {
+    receiptOpen,
+    setReceiptOpen,
+    receiptLoading,
+    receiptData,
+    stationInfo,
+    openThermalReceipt,
+  } = useThermalReceipt();
 
   // Helper to dynamically get rate per nozzle based on product type
   const getProductRate = (nozzle: any): number => {
@@ -369,12 +381,43 @@ export default function PumpShiftsPage() {
               <Sparkles className="w-4 h-4 text-indigo-600" />
               <span>شفٹ آڈٹ رپورٹ خلاصہ ({closeAuditResult.shiftName})</span>
             </h3>
-            <button
-              onClick={() => setCloseAuditResult(null)}
-              className="text-slate-400 hover:text-slate-700 text-xs font-bold"
-            >
-              بند کریں ×
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={receiptLoading}
+                onClick={() =>
+                  openThermalReceipt({
+                    pumpId: Number(pumpId),
+                    receiptType: "shift_closing",
+                    sourceType: closeAuditResult.shiftId ? "shift" : null,
+                    sourceId: closeAuditResult.shiftId || null,
+                    liters: closeAuditResult.totalSaleLiters || 0,
+                    totalAmount: closeAuditResult.totalIncome || 0,
+                    paymentType: "summary",
+                    payload: {
+                      shift_name: closeAuditResult.shiftName,
+                      opening_cash: closeAuditResult.openingCash,
+                      credit: closeAuditResult.credit,
+                      expense: closeAuditResult.shiftExpenses,
+                      expected_cash: closeAuditResult.expectedCash,
+                      actual_cash: closeAuditResult.closingCash,
+                      difference: closeAuditResult.difference,
+                    },
+                    date: formatDate(selectedDate),
+                  })
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>تھرمل رسید پرنٹ (Print Summary)</span>
+              </button>
+              <button
+                onClick={() => setCloseAuditResult(null)}
+                className="text-slate-400 hover:text-slate-700 text-xs font-bold"
+              >
+                بند کریں ×
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div>
@@ -546,12 +589,13 @@ export default function PumpShiftsPage() {
                 <th className="py-3 px-3 text-right">فیول آمدنی (Income)</th>
                 <th className="py-3 px-3 text-right">کلوزنگ کیش</th>
                 <th className="py-3 px-4 text-center">سٹیٹس</th>
+                <th className="py-3 px-3 text-center">رسید</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
               {shiftsHistory.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400">
+                  <td colSpan={10} className="py-8 text-center text-slate-400">
                     کوئی پرانا شفٹ ریکارڈ موجود نہیں ہے
                   </td>
                 </tr>
@@ -590,6 +634,41 @@ export default function PumpShiftsPage() {
                       }`}>
                         {s.status === "closed" ? "بند شدہ (Closed)" : "فعال (Active)"}
                       </span>
+                    </td>
+                    <td className="py-3 px-3 text-center">
+                      {s.status === "closed" ? (
+                        <button
+                          type="button"
+                          disabled={receiptLoading}
+                          onClick={() =>
+                            openThermalReceipt({
+                              pumpId: Number(pumpId),
+                              receiptType: "shift_closing",
+                              sourceType: "shift",
+                              sourceId: s.id,
+                              liters: s.total_sale_liters || 0,
+                              totalAmount: s.total_income || 0,
+                              paymentType: "summary",
+                              payload: {
+                                shift_name: s.shift_name,
+                                staff_name: s.staff_name,
+                                start_time: s.start_time,
+                                end_time: s.end_time,
+                                opening_cash: s.opening_cash,
+                                actual_cash: s.closing_cash,
+                              },
+                              date: formatDate(s.date),
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px]"
+                          title="Print Shift Closing Thermal Receipt"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>پرچی</span>
+                        </button>
+                      ) : (
+                        <span className="text-slate-300 text-[10px]">—</span>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -1072,6 +1151,13 @@ export default function PumpShiftsPage() {
           </div>
         );
       })()}
+      {/* THERMAL RECEIPT MODAL */}
+      <ThermalReceiptModal
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        receipt={receiptData}
+        station={stationInfo}
+      />
     </div>
   );
 }

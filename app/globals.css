@@ -79,3 +79,79 @@ body {
 .warning-pulse {
   animation: softPulse 2s infinite ease-in-out;
 }
+
+/* ==========================================
+   THERMAL RECEIPT PRINTING (58mm & 80mm)
+   ========================================== */
+#thermal-receipt-print-root {
+  display: none;
+}
+
+.thermal-receipt {
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #000000;
+  font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+  line-height: 1.35;
+  overflow: hidden;
+  word-wrap: break-word;
+}
+
+.thermal-receipt-58 {
+  width: 58mm;
+  max-width: 58mm;
+  padding: 2.5mm;
+  font-size: 10px;
+}
+
+.thermal-receipt-80 {
+  width: 80mm;
+  max-width: 80mm;
+  padding: 3.5mm;
+  font-size: 11.5px;
+}
+
+.thermal-mono {
+  font-family: 'Courier New', Courier, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.thermal-divider {
+  border-top: 1px dashed #000000;
+  margin: 5px 0;
+}
+
+.thermal-divider-solid {
+  border-top: 1.5px solid #000000;
+  margin: 5px 0;
+}
+
+@media print {
+  body.printing-thermal-receipt {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  body.printing-thermal-receipt > *:not(#thermal-receipt-print-root) {
+    display: none !important;
+  }
+
+  body.printing-thermal-receipt #thermal-receipt-print-root {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  body.printing-thermal-receipt .thermal-receipt {
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-inside: avoid;
+  }
+}

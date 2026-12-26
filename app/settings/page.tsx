@@ -14,7 +14,8 @@ import {
   Pencil,
   Building2,
   Phone,
-  MapPin
+  MapPin,
+  Printer
 } from "lucide-react";
 import { formatRs, formatLitres } from "@/lib/formatters";
 import { Tank, Nozzle } from "@/lib/types";
@@ -43,6 +44,10 @@ export default function SettingsPage() {
   // Low Stock Alert Threshold State
   const [lowStockThreshold, setLowStockThreshold] = useState("20");
   const [savingThreshold, setSavingThreshold] = useState(false);
+
+  // Thermal Receipt Paper Size State (58mm default | 80mm)
+  const [thermalPaperSize, setThermalPaperSize] = useState<"58mm" | "80mm">("58mm");
+  const [savingPaperSize, setSavingPaperSize] = useState(false);
 
   // Add Tank State
   const [tankName, setTankName] = useState("");
@@ -119,6 +124,11 @@ export default function SettingsPage() {
       if (dataSettings.settings?.low_stock_threshold) {
         setLowStockThreshold(dataSettings.settings.low_stock_threshold.toString());
       }
+      if (dataSettings.settings?.thermal_paper_size === "80mm") {
+        setThermalPaperSize("80mm");
+      } else {
+        setThermalPaperSize("58mm");
+      }
 
       if (dataTanks.tanks) {
         setTanksList(dataTanks.tanks);
@@ -184,6 +194,26 @@ export default function SettingsPage() {
       setErrorMsg(err.message || "Error saving setting");
     } finally {
       setSavingThreshold(false);
+    }
+  };
+
+  const handleSavePaperSize = async (size: "58mm" | "80mm") => {
+    setThermalPaperSize(size);
+    try {
+      setSavingPaperSize(true);
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: "thermal_paper_size", value: size }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update paper size");
+      setSuccessMsg(`تھرمل پرنٹر پیپر سائز ${size} پر محفوظ ہو گیا! (Thermal paper size saved: ${size})`);
+      setTimeout(() => setSuccessMsg(""), 4000);
+    } catch (err: any) {
+      setErrorMsg(err.message || "Error saving thermal paper size");
+    } finally {
+      setSavingPaperSize(false);
     }
   };
 
@@ -473,6 +503,76 @@ export default function SettingsPage() {
             </button>
           </div>
         </form>
+      </div>
+
+      {/* Thermal Receipt Printer Settings Card (58mm / 80mm) */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-md">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 mb-4 border-b border-slate-100 gap-2">
+          <div className="flex items-center gap-2">
+            <span className="p-2 rounded-xl bg-amber-100 text-amber-700">
+              <Printer className="w-5 h-5" />
+            </span>
+            <div>
+              <h3 className="text-base font-black text-slate-900">
+                تھرمل پرنٹر پیپر سائز (Thermal Receipt Paper Size)
+              </h3>
+              <p className="text-xs text-slate-500">
+                رسید پرنٹ کرنے کے لیے اپنے تھرمل پرنٹر کے مطابق 58mm یا 80mm پیپر منتخب کریں (Default: 58mm)
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-mono font-black px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 self-start sm:self-auto">
+            Active: {thermalPaperSize}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <button
+            type="button"
+            disabled={savingPaperSize}
+            onClick={() => handleSavePaperSize("58mm")}
+            className={`p-4 rounded-2xl border-2 text-left transition-all flex items-center justify-between ${
+              thermalPaperSize === "58mm"
+                ? "border-indigo-600 bg-indigo-50/70 shadow-sm"
+                : "border-slate-200 bg-white hover:border-slate-300"
+            }`}
+          >
+            <div>
+              <div className="text-sm font-black text-slate-900 font-mono">58mm Thermal Paper (Default)</div>
+              <div className="text-xs text-slate-600 mt-0.5">چھوٹا بلوٹوتھ / موبائل پرنٹر رول (RawBT / POS-58)</div>
+            </div>
+            <div
+              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                thermalPaperSize === "58mm" ? "border-indigo-600 bg-indigo-600" : "border-slate-300"
+              }`}
+            >
+              {thermalPaperSize === "58mm" && <div className="w-2 h-2 rounded-full bg-white" />}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={savingPaperSize}
+            onClick={() => handleSavePaperSize("80mm")}
+            className={`p-4 rounded-2xl border-2 text-left transition-all flex items-center justify-between ${
+              thermalPaperSize === "80mm"
+                ? "border-indigo-600 bg-indigo-50/70 shadow-sm"
+                : "border-slate-200 bg-white hover:border-slate-300"
+            }`}
+          >
+            <div>
+              <div className="text-sm font-black text-slate-900 font-mono">80mm Thermal Paper</div>
+              <div className="text-xs text-slate-600 mt-0.5">بڑا کاؤنٹر POS تھرمل پرنٹر رول (POS-80)</div>
+            </div>
+            <div
+              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                thermalPaperSize === "80mm" ? "border-indigo-600 bg-indigo-600" : "border-slate-300"
+              }`}
+            >
+              {thermalPaperSize === "80mm" && <div className="w-2 h-2 rounded-full bg-white" />}
+            </div>
+          </button>
+        </div>
       </div>
 
       {/* Fuel Rates Card */}

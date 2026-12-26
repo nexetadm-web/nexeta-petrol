@@ -24,7 +24,9 @@ import {
   RefreshCw,
   Phone
 } from "lucide-react";
-import { formatPKDate } from "@/lib/formatters";
+import { formatPKDate, getTodayDatePK } from "@/lib/formatters";
+import ThermalReceiptModal from "@/components/ThermalReceiptModal";
+import { useThermalReceipt } from "@/lib/useThermalReceipt";
 
 interface PartyItem {
   id: number;
@@ -87,6 +89,15 @@ export default function PartiesPage() {
   const [payDate, setPayDate] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
+
+  const {
+    receiptOpen,
+    setReceiptOpen,
+    receiptLoading,
+    receiptData,
+    stationInfo,
+    openThermalReceipt,
+  } = useThermalReceipt();
 
   const fetchParties = async () => {
     if (!pumpId) return;
@@ -208,7 +219,7 @@ export default function PartiesPage() {
     setShowIssueFuelModal(false);
 
     try {
-      await fetch(`/api/pumps/${pumpId}/parties/${partyId}/transactions`, {
+      const res = await fetch(`/api/pumps/${pumpId}/parties/${partyId}/transactions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -216,10 +227,29 @@ export default function PartiesPage() {
           liters: parseFloat(fuelLiters) || 0,
           rate: parseFloat(fuelRate) || 0,
           amount: amt,
-          date: fuelDate,
+          date: fuelDate || getTodayDatePK(),
           description: `ادھار تیل ${fuelLiters}L @ Rs. ${fuelRate}`,
         }),
       });
+      const data = await res.json();
+      if (data.success && data.transaction) {
+        await openThermalReceipt({
+          pumpId: Number(pumpId),
+          receiptType: "fuel_sale",
+          sourceType: "party_tx",
+          sourceId: data.transaction.id,
+          fuelType: "Fuel",
+          liters: parseFloat(fuelLiters) || 0,
+          rate: parseFloat(fuelRate) || 0,
+          totalAmount: amt,
+          paymentType: "credit",
+          partyId,
+          partyName: selectedParty.name,
+          previousBalance: selectedParty.balance,
+          newBalance: data.new_balance ?? selectedParty.balance + amt,
+          date: data.transaction.date || getTodayDatePK(),
+        });
+      }
       setFuelLiters("");
       setFuelAmount("");
     } catch (err) {
@@ -245,16 +275,33 @@ export default function PartiesPage() {
     setShowReceivePayModal(false);
 
     try {
-      await fetch(`/api/pumps/${pumpId}/parties/${partyId}/transactions`, {
+      const res = await fetch(`/api/pumps/${pumpId}/parties/${partyId}/transactions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "debit",
           amount: amt,
-          date: payDate,
+          date: payDate || getTodayDatePK(),
           description: payDesc || "کیش وصولی",
         }),
       });
+      const data = await res.json();
+      if (data.success && data.transaction) {
+        await openThermalReceipt({
+          pumpId: Number(pumpId),
+          receiptType: "party_payment",
+          sourceType: "party_tx",
+          sourceId: data.transaction.id,
+          totalAmount: amt,
+          paymentType: "payment",
+          partyId,
+          partyName: selectedParty.name,
+          previousBalance: selectedParty.balance,
+          newBalance: data.new_balance ?? selectedParty.balance - amt,
+          payload: { description: payDesc || "کیش وصولی" },
+          date: data.transaction.date || getTodayDatePK(),
+        });
+      }
       setPayAmount("");
       setPayDesc("کیش وصولی");
     } catch (err) {
@@ -757,16 +804,17 @@ export default function PartiesPage() {
                     <th className="py-2.5 px-3 text-center">لیٹرز</th>
                     <th className="py-2.5 px-3 text-center">نوعیت</th>
                     <th className="py-2.5 px-3 text-left">رقم (Rs.)</th>
+                    <th className="py-2.5 px-3 text-center">رسید</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loadingLedger ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400">لوڈ ہو رہا ہے...</td>
+                      <td colSpan={6} className="py-8 text-center text-slate-400">لوڈ ہو رہا ہے...</td>
                     </tr>
                   ) : ledgerTx.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400">کوئی ٹرانزیکشن موجود نہیں ہے</td>
+                      <td colSpan={6} className="py-8 text-center text-slate-400">کوئی ٹرانزیکشن موجود نہیں ہے</td>
                     </tr>
                   ) : (
                     ledgerTx.map((tx) => (
@@ -789,6 +837,35 @@ export default function PartiesPage() {
                         </td>
                         <td className="py-2.5 px-3 text-left font-mono font-black text-slate-900">
                           Rs. {Math.round(tx.amount).toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-3 text-center">
+                          <button
+                            type="button"
+                            disabled={receiptLoading}
+                            onClick={() =>
+                              openThermalReceipt({
+                                pumpId: Number(pumpId),
+                                receiptType: tx.type === "credit" ? "fuel_sale" : "party_payment",
+                                sourceType: "party_tx",
+                                sourceId: tx.id,
+                                fuelType: tx.type === "credit" ? "Fuel" : null,
+                                liters: tx.liters || 0,
+                                rate: tx.rate || 0,
+                                totalAmount: tx.amount,
+                                paymentType: tx.type === "credit" ? "credit" : "payment",
+                                partyId: selectedParty.id,
+                                partyName: selectedParty.name,
+                                newBalance: selectedParty.balance,
+                                payload: { description: tx.description },
+                                date: tx.date,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]"
+                            title="Print / Reprint Thermal Receipt"
+                          >
+                            <Printer className="w-3 h-3" />
+                            <span>پرچی</span>
+                          </button>
                         </td>
                       </tr>
                     ))
@@ -815,6 +892,13 @@ export default function PartiesPage() {
           </div>
         </div>
       )}
+      {/* THERMAL RECEIPT MODAL */}
+      <ThermalReceiptModal
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        receipt={receiptData}
+        station={stationInfo}
+      />
     </div>
   );
 }

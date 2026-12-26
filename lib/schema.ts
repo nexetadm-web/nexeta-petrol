@@ -470,6 +470,35 @@ export const alertSettings = sqliteTable("alert_settings", {
   updated_at: text("updated_at"),
 });
 
+// 29. Receipt Counters (Atomic sequential receipt numbering per Pump)
+export const receiptCounters = sqliteTable("receipt_counters", {
+  pump_id: integer("pump_id").primaryKey(),
+  last_seq: integer("last_seq").notNull().default(0),
+});
+
+// 30. Thermal Receipts (Fuel Sales, Credit Party Payments, Shift Closing Summaries)
+export const receipts = sqliteTable("receipts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pump_id: integer("pump_id").references(() => pumps.id, { onDelete: "cascade" }).notNull().default(1),
+  receipt_no: text("receipt_no").notNull(),
+  seq_num: integer("seq_num").notNull(),
+  receipt_type: text("receipt_type").notNull(), // "fuel_sale" | "party_payment" | "shift_closing"
+  source_type: text("source_type"), // "fuel_sale" | "party_tx" | "credit_sale" | "shift" | "reading" | "cash_closing"
+  source_id: integer("source_id"),
+  fuel_type: text("fuel_type"),
+  liters: real("liters").notNull().default(0),
+  rate: real("rate").notNull().default(0),
+  total_amount: real("total_amount").notNull().default(0),
+  payment_type: text("payment_type").notNull().default("cash"), // "cash" | "credit" | "payment" | "summary"
+  party_id: integer("party_id"),
+  party_name: text("party_name"),
+  previous_balance: real("previous_balance"),
+  new_balance: real("new_balance"),
+  payload_json: text("payload_json"),
+  date: text("date").notNull(),
+  created_at: text("created_at").notNull(),
+});
+
 // ==========================================
 // RELATIONS
 // ==========================================
